@@ -9,14 +9,13 @@
    Analog: every oscillator and unison voice gets its own small fixed tuning error per note
    and a slow random pitch drift, and each voice's filter cutoff is off by a little.
 
-   Run the race: Position follows the run at the pace it was run, squeezed into a length set
-   in bars. Body: heart rate, cadence and pace at the current Position can modulate things.
+   LFO shapes include the run itself: Bend/Heading/Hills/Longitude/Elevation/Latitude waves,
+   and the run's heart rate, cadence and pace from start to finish as one cycle.
    Tables arrive from waverunner-tables.js already band-limited. */
 
 const SIZE = 2048, LEVELS = 9, MAX_UNI = 8, MAX_VOICES = 8, FADE_SEC = 0.03;
 // Tempo divisions in beats (quarter notes): T = triplet, D = dotted.
 const DIV_BEATS = { "4 bars": 16, "2 bars": 8, "1 bar": 4, "1/2": 2, "1/4D": 1.5, "1/4": 1, "1/4T": 2 / 3, "1/8D": 0.75, "1/8": 0.5, "1/8T": 1 / 3, "1/16": 0.25, "1/16T": 1 / 6 };
-const BODY = ["hr", "cad", "pace"];
 
 class Voice {
   constructor() {
@@ -88,7 +87,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
     this.pos = 0.35; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
-    this.curves = null; this.race = { playing: false, t: 0, at: 0 };
+    this.curves = null;
     // Effects
     const sr = sampleRate, s = sr / 44100;
     this.chL = new Ring(Math.ceil(sr * 0.05)); this.chPh = 0;
@@ -115,7 +114,12 @@ class WaverunnerSynth extends AudioWorkletProcessor {
   }
   shapeValue(L, ph, sh) {
     const k = L.shape.length === 2 && L.shape[0] === "w" ? +L.shape[1] : -1;
-    return k >= 0 ? this.waveValue(k, ph) : lfoValue(L.shape, ph, sh);
+    if (k >= 0) return this.waveValue(k, ph);
+    if (L.shape.startsWith("m:")) {   // heart rate, cadence or pace over the whole run, lowest -1 to highest +1
+      const c = this.curves && this.curves[L.shape.slice(2)];
+      return c ? lookup(c, ph) * 2 - 1 : 0;
+    }
+    return lfoValue(L.shape, ph, sh);
   }
 
   onMessage(m) {
@@ -123,11 +127,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     else if (m.type === "tables") {
       m.oscs.forEach((t, k) => { this.old[k] = this.tables[k]; this.tables[k] = t; this.fade[k] = this.old[k] ? 1 : 0; });
     } else if (m.type === "curves") this.curves = m.curves;
-    else if (m.type === "race") {
-      if (m.cmd === "play") { if (this.race.t >= 1) this.race.t = 0; this.race.playing = true; }
-      else if (m.cmd === "stop") { this.race.playing = false; if (this.p) this.p.pos = this.race.at; }
-      else if (m.cmd === "restart") this.race.t = 0;
-    } else if (m.type === "noteOn") this.noteOn(m.note, m.vel);
+    else if (m.type === "noteOn") this.noteOn(m.note, m.vel);
     else if (m.type === "noteOff") this.noteOff(m.note);
     else if (m.type === "allOff") { this.stack = []; this.voices.forEach((v) => { v.gate = false; }); }
     else if (m.type === "bend") this.bend = m.value;
@@ -195,18 +195,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     if (!p) return true;
     const blockSec = N / sampleRate, bpm = p.bpm || 120;
 
-    // Run the race: Position follows the run's own pace, squeezed into the chosen number of bars.
-    const race = this.race;
-    if (race.playing) {
-      const len = Math.max(0.5, (p.race ? p.race.bars : 16) * 4 * 60 / bpm);
-      race.t += blockSec / len;
-      if (race.t >= 1) { if (p.race && p.race.loop) race.t -= 1; else race.t = 1; }
-      race.at = this.curves && this.curves.raceMap ? lookup(this.curves.raceMap, race.t) : race.t;
-      if (race.t >= 1) { race.playing = false; p.pos = race.at; }   // finished: stay at the finish line
-    }
-    const target = race.playing ? race.at : p.pos;
     // Smooth Position (about 20 ms) so turning it doesn't zipper.
-    this.pos += (target - this.pos) * (1 - Math.exp(-blockSec / 0.02));
+    this.pos += (p.pos - this.pos) * (1 - Math.exp(-blockSec / 0.02));
 
     // Free-running LFOs (once per block); key-synced ones run per voice below.
     const globalMod = { pos: this.wheel * 0.5, cutoff: 0, res: 0, pitch: 0, vol: 0, pan: 0 };
@@ -217,13 +207,6 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       if (this.lfoPh[i] < prev) this.lfoSH[i] = Math.random() * 2 - 1;
       if (Lf.dest !== "none" && Lf.amt) globalMod[Lf.dest] += Lf.amt * this.shapeValue(Lf, this.lfoPh[i], this.lfoSH[i]);
     });
-    // Body: heart rate, cadence and pace at the current stretch of the run (0..1 across the run).
-    const bodyAt = Math.min(1, Math.max(0, this.pos + globalMod.pos)), bodyVals = {};
-    for (const b of BODY) {
-      const B = p.body && p.body[b], curve = this.curves && this.curves[b];
-      bodyVals[b] = curve ? lookup(curve, bodyAt) : 0;
-      if (B && curve && B.dest !== "none" && B.amt) globalMod[B.dest] += B.amt * bodyVals[b];
-    }
 
     // Velocity sensitivity: amp (0..1) and cutoff (0..1: the softest note is up to 4 octaves darker).
     const velAmp = p.vel ? p.vel.amp : 0.75, velCut = p.vel ? p.vel.cut : 0;
@@ -390,8 +373,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       this.lastPost = 0;
       const lfos = p.lfo.map((Lf, i) => (Lf.retrig ? (newestV ? [newestV.lfoPh[i], newestV.lfoSH[i]] : null) : [this.lfoPh[i], this.lfoSH[i]]));
       this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
-        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos, body: bodyVals,
-        race: { playing: race.playing, t: race.t, pos: race.at },
+        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos,
         env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0] });
     }
     return true;

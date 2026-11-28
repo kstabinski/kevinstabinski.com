@@ -20,13 +20,13 @@
   ];
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
-    ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"]];
+    ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
+    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Pace"]];
   const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
   const DIVS = ["4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"];
   const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
-  const BARS = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128];
-  const BODY = [{ key: "hr", name: "Heart rate", none: "No heart rate in this run" }, { key: "cad", name: "Cadence", none: "No cadence in this run" },
-    { key: "pace", name: "Pace", none: "No timing in this run" }];
+  // The run's own readings as LFO shapes: the whole run, start to finish, as one cycle.
+  const METRICS = { hr: { name: "Heart rate", color: "--hr" }, cad: { name: "Cadence", color: "--cad" }, pace: { name: "Pace", color: "--pace" } };
   // Phones and small laptops: fewer voices, so heavy patches don't crackle.
   const LOW_POWER = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 
@@ -36,8 +36,6 @@
   const INIT = {
     pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
     sub: { level: 0, oct: -1 }, noise: { level: 0, color: 0.5 },
-    body: { hr: { dest: "none", amt: 0 }, cad: { dest: "none", amt: 0 }, pace: { dest: "none", amt: 0 } },
-    race: { bars: 32, loop: false },
     fx: { chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
       reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25 } },
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
@@ -131,13 +129,11 @@
     const fix = (obj, key, list) => { if (!list.includes(obj[key])) obj[key] = list[0] === "none" ? "none" : list.includes(INIT[key]) ? INIT[key] : list[0]; };
     o.lfo.forEach((L, i) => { if (!ENUMS.dest.includes(L.dest)) L.dest = "none"; if (!ENUMS.shape.includes(L.shape)) L.shape = "sine"; if (!DIVS.includes(L.div)) L.div = "1/4"; });
     if (!ENUMS.dest.includes(o.env2.dest)) o.env2.dest = "none";
-    BODY.forEach((b) => { if (!ENUMS.dest.includes(o.body[b.key].dest)) o.body[b.key].dest = "none"; });
     if (!ENUMS.type.includes(o.filter.type)) o.filter.type = "lp24";
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
     fix(o, "voices", ENUMS.voices);
     o.osc.forEach((c) => { c.uni = Math.max(1, Math.min(8, Math.round(c.uni))); });
     o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(0.4, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
-    o.race.bars = BARS.includes(o.race.bars) ? o.race.bars : 32;
     return o;
   }
   const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? sanitize(merge(INIT, s)) : null; } catch (e) { return null; } };
@@ -147,7 +143,7 @@
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
-  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [], liveBody = {}, liveRace = { playing: false, t: 0, pos: 0 };
+  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [];
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
   function startEngine() {
@@ -161,13 +157,9 @@
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => {
         if (data.type !== "state") return;
-        const wasRacing = liveRace.playing;
-        const moved = data.voices || voicesOn || data.race.playing || wasRacing;   // full redraw only while something moves
+        const moved = data.voices || voicesOn;   // full redraw only while something is sounding
         shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
-        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || []; liveBody = data.body || {}; liveRace = data.race;
-        // When a race run stops, Position stays where the runner got to.
-        if (wasRacing && !liveRace.playing) { P.pos = Math.min(1, Math.max(0, liveRace.pos)); refreshAll(); save(); sendParams(); }
-        raceUI();
+        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
         if (moved) scheduleDraw(); else scheduleMod();
       };
       engine.ctx = ctx; engine.node = node;
@@ -335,8 +327,8 @@
     return b;
   };
   function build() {
-    const oscBox = $("syn-oscs"), modBox = $("syn-mods"), glob = $("syn-global-knobs"), perfBox = $("syn-perf"), fxBox = $("syn-fx");
-    [oscBox, modBox, glob, perfBox, fxBox].forEach((b) => { b.textContent = ""; });
+    const oscBox = $("syn-oscs"), modBox = $("syn-mods"), glob = $("syn-global-knobs"), fxBox = $("syn-fx");
+    [oscBox, modBox, glob, fxBox].forEach((b) => { b.textContent = ""; });
     scopes.length = 0; allKnobs.length = 0;
 
     let lastGrain = P.grain;
@@ -409,7 +401,7 @@
       const head = withDest ? select("Target", DESTS, () => E.dest, (v) => { E.dest = v; }) : null;
       const [c, kk] = card("env", title, head);
       c.insertBefore(g, kk);
-      const draw = () => { g.innerHTML = envShape(E) + `<circle class="viz-dot" r="3.6" cx="-10" cy="-10"/>`; };
+      const draw = () => { g.innerHTML = envShape(E) + `<circle class="viz-dot" r="3.6" visibility="hidden"/>`; };
       envViz[which] = { svg: g, E };
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
@@ -425,9 +417,10 @@
       const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 120 44"); g.setAttribute("class", "lfog");
       g.setAttribute("role", "img"); g.setAttribute("aria-label", `LFO ${i + 1} shape`);
       const redraw = () => {
-        g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" cx="-10" cy="-10"/>`;
+        g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" visibility="hidden"/>`;
         g.classList.toggle("idle", L.dest === "none" || !L.amt);
-        g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : "";   // a run wave wears its oscillator's colour
+        // A run wave wears its oscillator's colour; a metric its own.
+        g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : metricK(L.shape) ? `var(${METRICS[metricK(L.shape)].color})` : "";
       };
       head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; redraw(); }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; redraw(); }));
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
@@ -459,37 +452,7 @@
       knob({ label: "Colour", min: 0, max: 1, def: 0.5, get: () => P.noise.color, set: (v) => { P.noise.color = v; }, fmt: pct }),
     );
 
-    // Run the race: Position follows the run at its own pace
-    const [rc, rk] = card("race", "Run the race", toggle("Loop", () => P.race.loop, (v) => { P.race.loop = v; }, "Loop the race"));
-    const row = document.createElement("div"); row.className = "race-row";
-    const play = document.createElement("button"); play.type = "button"; play.id = "race-play"; play.setAttribute("aria-pressed", "false"); play.textContent = "Run";
-    const restart = document.createElement("button"); restart.type = "button"; restart.textContent = "Restart";
-    play.addEventListener("click", async () => {
-      try { await startEngine(); } catch (e) { return; }
-      if (engine.ctx.state !== "running") engine.ctx.resume();
-      engine.node.port.postMessage({ type: "race", cmd: liveRace.playing ? "stop" : "play" });
-    });
-    restart.addEventListener("click", () => { if (engine.node) engine.node.port.postMessage({ type: "race", cmd: "restart" }); });
-    row.append(play, restart, rk);
-    const bar = document.createElement("div"); bar.className = "race-bar"; bar.innerHTML = `<i id="race-bar"></i>`;
-    const read = document.createElement("p"); read.id = "race-read";
-    rc.append(row, bar, read);
-    rk.append(knob({ label: "Length", min: 0, max: BARS.length - 1, step: 1, def: BARS.indexOf(32), get: () => BARS.indexOf(P.race.bars), set: (v) => { P.race.bars = BARS[v]; raceUI(); }, fmt: (x) => BARS[x] + (BARS[x] === 1 ? " bar" : " bars") }));
 
-    // Body: heart rate, cadence and pace at the current stretch
-    const [bc, bk] = card("body", "Your body");
-    bk.remove();
-    const rows = document.createElement("div"); rows.className = "body-rows"; bc.appendChild(rows);
-    BODY.forEach((b) => {
-      const B = P.body[b.key], r = document.createElement("div"); r.className = "body-row"; r.dataset.key = b.key;
-      const nm = document.createElement("span"); nm.className = "b-name"; nm.textContent = b.name;
-      const meter = document.createElement("span"); meter.className = "b-meter"; meter.innerHTML = "<i></i>"; meter.title = b.name + " at the current position";
-      r.append(nm, select("Target", DESTS, () => B.dest, (v) => { B.dest = v; }),
-        knob({ label: "Amt", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => B.amt, set: (v) => { B.amt = v; }, fmt: amtFmt(() => B.dest) }), meter);
-      rows.appendChild(r);
-    });
-    const note = document.createElement("p"); note.className = "body-note"; note.id = "body-note"; bc.appendChild(note);
-    perfBox.append(rc, bc);
 
     // Effects
     const fxCard = (title, F, extra, knobs) => {
@@ -515,33 +478,19 @@
         knob({ label: "Damp", min: 0, max: 1, def: 0.4, get: () => Rv.damp, set: (v) => { Rv.damp = v; }, fmt: pct }),
         knob({ label: "Mix", min: 0, max: 1, def: 0.25, get: () => Rv.mix, set: (v) => { Rv.mix = v; }, fmt: pct })]),
     );
-    raceUI();
+    metricLabels();
     scheduleDraw();
   }
   // A knob that steps through tempo divisions (4 bars ... 1/16T).
   const divKnob = (label, get, set, def) => knob({ label, min: 0, max: DIVS.length - 1, step: 1, def: DIVS.indexOf(def),
     get: () => Math.max(0, DIVS.indexOf(get())), set: (v) => set(DIVS[v]), fmt: (x) => DIVS[x] });
 
-  // Run the race readout, and the body meters.
-  const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s2 = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s2).padStart(2, "0"); };
-  function raceUI() {
-    const play = $("race-play"), read = $("race-read"), bar = $("race-bar");
-    if (!play || !read) return;
-    play.setAttribute("aria-pressed", String(liveRace.playing)); play.textContent = liveRace.playing ? "Stop" : "Run";
-    const lenSec = P.race.bars * 4 * 60 / P.bpm, total = run && run.body ? run.body.totalSecs : 0;
-    if (bar) bar.style.width = (Math.min(1, liveRace.t) * 100).toFixed(1) + "%";
-    const km = run ? (liveRace.playing ? liveRace.pos : P.pos) * run.km : 0;
-    read.textContent = total
-      ? `${clock(liveRace.t * total)} of ${clock(total)} into the race \u00b7 km ${km.toFixed(1)} \u00b7 plays in ${clock(lenSec)}`
-      : run ? `This run has no timing, so it plays at an even pace \u00b7 km ${km.toFixed(1)} \u00b7 plays in ${clock(lenSec)}` : "";
-    document.querySelectorAll(".body-row").forEach((r) => {
-      const k = r.dataset.key, has = !!(curves && curves[k]);
-      r.classList.toggle("na", !has);
-      const i = r.querySelector(".b-meter i"); if (i) i.style.width = has ? ((liveBody[k] || 0) * 100).toFixed(0) + "%" : "0";
+  // Metric shapes say when the run doesn't have that reading.
+  function metricLabels() {
+    document.querySelectorAll('.syn-card.lfo option[value^="m:"]').forEach((o) => {
+      const k = o.value.slice(2);
+      o.textContent = METRICS[k].name + (curves && !curves[k] ? " (not in this run)" : "");
     });
-    const missing = BODY.filter((b) => !(curves && curves[b.key])).map((b) => b.none);
-    const note = $("body-note");
-    if (note) note.textContent = (missing.length ? missing.join(". ") + ". " : "") + "Meters: the reading at the current position, from the run\u2019s lowest to its highest.";
   }
 
   // ---- drawing ------------------------------------------------------------------------
@@ -616,6 +565,8 @@
   // One cycle of each LFO shape. Random shows a fixed set of steps as a stand-in.
   const SH_STEPS = [0.6, -0.3, 0.9, -0.8, 0.1, -0.5, 0.4, -0.1];
   const waveK = (shape) => (shape && shape.length === 2 && shape[0] === "w" ? +shape[1] : -1);
+  const metricK = (shape) => (shape && shape.startsWith("m:") ? shape.slice(2) : null);
+  const metricAt = (k, ph) => { const c = curves && curves[k]; if (!c) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return (c[i] + t * (c[i + 1] - c[i])) * 2 - 1; };
   // An oscillator's wave at the current position, as drawn in its display (128 points per cycle).
   function waveAt(k, ph) {
     if (!previews) return 0;
@@ -627,12 +578,12 @@
     const s0 = w[f0 * n + a] + fr * (w[f0 * n + c] - w[f0 * n + a]), s1 = w[f1 * n + a] + fr * (w[f1 * n + c] - w[f1 * n + a]);
     return Math.max(-1, Math.min(1, (s0 + t * (s1 - s0)) * g));
   }
-  const lfoAt = (shape, ph, sh) => waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
+  const lfoAt = (shape, ph, sh) => metricK(shape) ? metricAt(metricK(shape), ph) : waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
     : shape === "sh" ? (sh ?? SH_STEPS[Math.min(7, Math.floor(ph * 8))]) : Math.sin(2 * Math.PI * ph);
   const LX = (ph) => 4 + ph * 112, LY = (v) => 22 - v * 17;
   function lfoShape(shape) {
     let d = "";
-    const n = shape === "square" || shape === "sh" ? 0 : waveK(shape) >= 0 ? 128 : 64;
+    const n = shape === "square" || shape === "sh" ? 0 : waveK(shape) >= 0 || metricK(shape) ? 128 : 64;
     if (shape === "square") d = `M4 ${LY(1)}L${LX(0.5)} ${LY(1)}L${LX(0.5)} ${LY(-1)}L${LX(1)} ${LY(-1)}`;
     else if (shape === "sh") SH_STEPS.forEach((v, i) => { d += `${i ? "L" : "M"}${LX(i / 8).toFixed(1)} ${LY(v).toFixed(1)}L${LX((i + 1) / 8).toFixed(1)} ${LY(v).toFixed(1)}`; });
     else for (let i = 0; i <= n; i++) { const ph = i / n; d += `${i ? "L" : "M"}${LX(ph).toFixed(1)} ${LY(lfoAt(shape, ph)).toFixed(1)}`; }
@@ -644,12 +595,14 @@
     envViz.forEach((v, i) => {
       if (!v || !v.svg.isConnected) return;
       const dot = v.svg.querySelector(".viz-dot"), at = engine.node ? envDot(v.E, liveEnv[i][0], liveEnv[i][1]) : null;
-      if (at) { dot.setAttribute("cx", at[0].toFixed(1)); dot.setAttribute("cy", at[1].toFixed(1)); } else dot.setAttribute("cx", -10);
+      if (at) { dot.setAttribute("cx", at[0].toFixed(1)); dot.setAttribute("cy", at[1].toFixed(1)); }
+      dot.setAttribute("visibility", at ? "visible" : "hidden");
     });
     lfoViz.forEach((v, i) => {
       if (!v || !v.svg.isConnected) return;
       const dot = v.svg.querySelector(".viz-dot"), st = liveLfo[i];
-      if (!st) { dot.setAttribute("cx", -10); return; }
+      dot.setAttribute("visibility", st ? "visible" : "hidden");
+      if (!st) return;
       dot.setAttribute("cx", LX(st[0]).toFixed(1));
       dot.setAttribute("cy", LY(lfoAt(v.L.shape, st[0], v.L.shape === "sh" ? st[1] : undefined)).toFixed(1));
     });
@@ -907,7 +860,7 @@
       oct: pick([0, 0, 0, -1, -1, 1, -2]), semi: chance(0.15) ? pick([7, 12, -12, 5]) : 0, fine: chance(0.3) ? Math.round(rnd(-12, 12)) : 0,
       uni: pick([1, 1, 2, 3, 4, 6]), detune: rnd(0.05, 0.35), spread: rnd(0.3, 1) }));
     R.filter = { type: pick(["ladder", "ladder", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
-    R.bpm = P.bpm; R.race = P.race; R.body = P.body;
+    R.bpm = P.bpm;
     R.sub = { level: chance(0.3) ? rnd(0.2, 0.6) : 0, oct: pick([-1, -1, -2]) };
     R.noise = { level: chance(0.2) ? rnd(0.03, 0.15) : 0, color: rnd(0.2, 0.8) };
     R.fx = {
@@ -925,7 +878,8 @@
     R.lfo = R.lfo.map(() => {
       if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0, sync: false, div: "1/4", retrig: false };
       const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);
-      const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5"]);
+      const metrics = Object.keys(METRICS).filter((k) => curves && curves[k]).map((k) => "m:" + k);
+      const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5", ...metrics]);
       const amt = dest === "pitch" ? rnd(0.002, 0.008) : dest === "pos" ? rnd(0.05, 0.4) : dest === "cutoff" ? rnd(0.03, 0.2) : rnd(0.05, 0.4);
       const sync = dest !== "pitch" && chance(0.35);
       return { shape, rate: dest === "pitch" ? rnd(4, 6.5) : rlog(0.04, 3), dest, amt: chance(0.5) ? amt : -amt,
@@ -946,23 +900,13 @@
   function useRun(r) {
     if (!r || !r.track) return;
     run = r; mapCache = null;
-    // Distance-indexed heart rate, cadence and pace, and a map from race time to Position.
+    // Heart rate, cadence and pace over the run (by distance), for the metric LFO shapes.
     if (!r.body) r.body = W.bodyCurves(r.track, 512);
     const b = r.body, f32 = (a) => (a ? Float32Array.from(a) : null);
-    let raceMap = null;
-    if (b.time) {
-      raceMap = new Float32Array(512);
-      for (let i = 0, j = 0; i < 512; i++) {
-        const t = i / 511;
-        while (j < 510 && b.time[j + 1] < t) j++;
-        const a = b.time[j], c = b.time[j + 1];
-        raceMap[i] = (j + (c > a ? Math.min(1, Math.max(0, (t - a) / (c - a))) : 0)) / 511;
-      }
-    }
-    curves = { raceMap, hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) };
+    curves = { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) };
     sendCurves();
-    if (engine.node) engine.node.port.postMessage({ type: "race", cmd: "restart" });
-    raceUI();
+    metricLabels();
+    lfoViz.forEach((v) => { if (v && metricK(v.L.shape)) v.redraw(); });
     requestTables();
     scheduleDraw();
   }
