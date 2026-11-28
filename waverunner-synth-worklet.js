@@ -143,8 +143,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         const U = Math.max(1, Math.min(MAX_UNI, o.uni | 0));
         const fp = pos * (tab.frames - 1), f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0;
         const f1 = tab.frames > 1 ? f0 + 1 : f0;
-        const norm = k < 3 && o.norm;
-        const g = (norm ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1) * o.level / Math.sqrt(U);
+        // Ingredient frames are always brought to full level, so every stretch of road plays as loud.
+        const g = (k < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1) * o.level / Math.sqrt(U);
         const phaseOff = k >= 3 ? pos : 0;       // route oscillators: position sets the phase
         const old = this.fade[k] > 0 ? this.old[k] : null, fade = this.fade[k];
         const uniPhases = v.ph[k];
@@ -225,8 +225,10 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.lastPost += blockSec;
     if (this.lastPost > 1 / 30) {
       this.lastPost = 0;
+      const lfos = p.lfo.map((L, i) => [this.lfoPh[i], this.lfoSH[i]]);
       this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
-        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0 });
+        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos,
+        env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0] });
     }
     return true;
   }

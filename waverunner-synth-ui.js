@@ -23,7 +23,7 @@
   const FILTERS = [["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
 
   // ---- patch ---------------------------------------------------------------
-  const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, norm: true, ...x });
+  const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, ...x });
   const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt });
   const INIT = {
     pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0,
@@ -65,7 +65,7 @@
       env1: { a: 0.7, d: 1.4, s: 0.85, r: 1.8 }, env2: { a: 1.2, d: 2, s: 0.6, r: 2, dest: "cutoff", amt: 0.18 },
       lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}] }),
     "Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
-      osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2, norm: true }, {}, {}, {}],
+      osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2 }, {}, {}, {}],
       filter: { type: "lp24", cutoff: 260, res: 0.5, drive: 0.65, keytrack: 0.45 },
       env1: { a: 0.003, d: 0.45, s: 0.65, r: 0.12 }, env2: { a: 0.002, d: 0.32, s: 0.08, r: 0.2, dest: "cutoff", amt: 0.55 } }),
     "Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
@@ -100,7 +100,7 @@
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
-  let liveCut = 0, liveRes = 0;
+  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [];
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
   function startEngine() {
@@ -112,7 +112,13 @@
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
       const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
       node.connect(ctx.destination);
-      node.port.onmessage = ({ data }) => { if (data.type === "state") { shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res; scheduleDraw(); } };
+      node.port.onmessage = ({ data }) => {
+        if (data.type !== "state") return;
+        const moved = data.voices || voicesOn;   // full redraw only while something is sounding
+        shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
+        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
+        if (moved) scheduleDraw(); else scheduleMod();
+      };
       engine.ctx = ctx; engine.node = node;
       sendParams();
       if (engine.pending) { sendTables(engine.pending); engine.pending = null; }
@@ -287,16 +293,7 @@
       const dl = document.createElement("button"); dl.type = "button"; dl.className = "mini"; dl.textContent = ".wav";
       dl.title = `Download ${O.name} as a wavetable for Serum or Vital`; dl.setAttribute("aria-label", dl.title);
       dl.addEventListener("click", () => exportOsc(k));
-      head.append(pow, sub);
-      if (k < 3) {
-        const nb = document.createElement("button"); nb.type = "button"; nb.className = "mini norm"; nb.textContent = "Norm";
-        nb.title = "Normalize: every frame at full level. Off: quiet on straight, flat road, loud on twisty or hilly road.";
-        nb.setAttribute("aria-label", "Normalize " + O.name + ": every frame at full level");
-        nb.setAttribute("aria-pressed", String(o.norm));
-        nb.addEventListener("click", () => { o.norm = !o.norm; nb.setAttribute("aria-pressed", String(o.norm)); changed(); });
-        head.appendChild(nb);
-      }
-      head.appendChild(dl);
+      head.append(pow, sub, dl);
       sub.title = O.sub;
       const cv = document.createElement("canvas"); cv.className = "scope"; cv.setAttribute("role", "img");
       cv.setAttribute("aria-label", `${O.name} wave at the current position`);
@@ -338,16 +335,14 @@
       knob({ label: "Drive", min: 0, max: 1, def: 0, get: () => P.filter.drive, set: (v) => { P.filter.drive = v; }, fmt: pct }),
       knob({ label: "Key track", min: 0, max: 1, def: INIT.filter.keytrack, get: () => P.filter.keytrack, set: (v) => { P.filter.keytrack = v; }, fmt: pct }),
     );
-    const envCard = (title, E, I, withDest) => {
-      const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 200 52"); g.setAttribute("class", "envg"); g.setAttribute("aria-hidden", "true");
+    const envCard = (title, E, I, withDest, which) => {
+      const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 200 52"); g.setAttribute("class", "envg");
+      g.setAttribute("role", "img"); g.setAttribute("aria-label", title + " shape");
       const head = withDest ? select("Target", DESTS, () => E.dest, (v) => { E.dest = v; }) : null;
       const [c, kk] = card("env", title, head);
       c.insertBefore(g, kk);
-      const draw = () => {
-        const tot = E.a + E.d + 0.6 + E.r, x = (t) => 4 + (t / tot) * 192, y = (v) => 48 - v * 42;
-        const d = `M4 48L${x(E.a)} 6L${x(E.a + E.d)} ${y(E.s)}L${x(E.a + E.d + 0.6)} ${y(E.s)}L196 48`;
-        g.innerHTML = `<path d="${d}" />`;
-      };
+      const draw = () => { g.innerHTML = envShape(E) + `<circle class="viz-dot" r="3.6" cx="-10" cy="-10"/>`; };
+      envViz[which] = { svg: g, E };
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
         knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
@@ -358,17 +353,24 @@
     const lfoCard = (i) => {
       const L = P.lfo[i];
       const head = document.createElement("div"); head.className = "picks";
-      head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; }));
+      const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 120 44"); g.setAttribute("class", "lfog");
+      g.setAttribute("role", "img"); g.setAttribute("aria-label", `LFO ${i + 1} shape`);
+      const redraw = () => { g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" cx="-10" cy="-10"/>`; g.classList.toggle("idle", L.dest === "none" || !L.amt); };
+      head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; redraw(); }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; redraw(); }));
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
+      const body = document.createElement("div"); body.className = "lbody";
+      c.insertBefore(body, kk); body.append(g, kk);
+      lfoViz[i] = { svg: g, L, redraw };
+      redraw();
       kk.append(
         knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
-        knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; }, fmt: amtFmt(() => L.dest) }),
+        knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; redraw(); }, fmt: amtFmt(() => L.dest) }),
       );
       return c;
     };
     const lfoBox = document.createElement("div"); lfoBox.className = "syn-lfos";
     lfoBox.append(...P.lfo.map((_, i) => lfoCard(i)));
-    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), lfoBox);
+    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false, 0), envCard("Mod envelope", P.env2, INIT.env2, true, 1), lfoBox);
     scheduleDraw();
   }
 
@@ -379,6 +381,7 @@
     const pos = engine.node && voicesOn ? shownPos : P.pos;
     drawMap(pos);
     filterGraph();
+    drawMod();
     const dpr = window.devicePixelRatio || 1;
     for (const { cv, k } of scopes) {
       const w = cv.clientWidth, h = cv.clientHeight;
@@ -393,7 +396,7 @@
       let wave;
       if (pv.frames > 1) {
         const fp = pos * (pv.frames - 1), f0 = Math.min(Math.floor(fp), pv.frames - 2), t = fp - f0;
-        const gain = k < 3 && o.norm ? pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]) : 1;
+        const gain = k < 3 ? pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]) : 1;
         wave = Array.from({ length: n }, (_, i) => (pv.wave[f0 * n + i] * (1 - t) + pv.wave[(f0 + 1) * n + i] * t) * gain);
       } else wave = Array.from(pv.wave);
       g.strokeStyle = css.getPropertyValue("color").trim(); g.lineWidth = 1.6; g.lineJoin = "round";
@@ -409,6 +412,59 @@
       const w = Math.min(1, P.grain), s = pos * (1 - w);
       $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
     }
+  }
+
+  // ---- envelope and LFO displays ----------------------------------------------------------
+  const envViz = [], lfoViz = [];
+  const ENV = { x0: 4, x1: 196, top: 6, base: 48, hold: 0.6 };
+  function envGeom(E) {
+    const tot = E.a + E.d + ENV.hold + E.r, x = (t) => ENV.x0 + (t / tot) * (ENV.x1 - ENV.x0), y = (v) => ENV.base - v * (ENV.base - ENV.top);
+    return { x, y, xa: x(E.a), xd: x(E.a + E.d), xs: x(E.a + E.d + ENV.hold) };
+  }
+  function envShape(E) {
+    const { y, xa, xd, xs } = envGeom(E);
+    const d = `M${ENV.x0} ${ENV.base}L${xa.toFixed(1)} ${ENV.top}L${xd.toFixed(1)} ${y(E.s).toFixed(1)}L${xs.toFixed(1)} ${y(E.s).toFixed(1)}L${ENV.x1} ${ENV.base}`;
+    return `<path class="viz-fill" d="${d}Z"/><path class="viz-line" d="${d}"/>`;
+  }
+  // Where the newest note is on its envelope: stage 1 attack, 2 decay, 3 sustain, 4 release.
+  function envDot(E, stage, level) {
+    const { y, xa, xd, xs } = envGeom(E);
+    if (!stage) return null;
+    let x;
+    if (stage === 1) x = ENV.x0 + (xa - ENV.x0) * level;
+    else if (stage === 2) x = xa + (xd - xa) * Math.min(1, Math.max(0, E.s < 1 ? (1 - level) / (1 - E.s) : 1));
+    else if (stage === 3) x = (xd + xs) / 2;
+    else x = xs + (ENV.x1 - xs) * Math.min(1, Math.max(0, 1 - level / Math.max(E.s, 1e-3)));
+    return [x, y(level)];
+  }
+  // One cycle of each LFO shape. Random shows a fixed set of steps as a stand-in.
+  const SH_STEPS = [0.6, -0.3, 0.9, -0.8, 0.1, -0.5, 0.4, -0.1];
+  const lfoAt = (shape, ph, sh) => shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
+    : shape === "sh" ? (sh ?? SH_STEPS[Math.min(7, Math.floor(ph * 8))]) : Math.sin(2 * Math.PI * ph);
+  const LX = (ph) => 4 + ph * 112, LY = (v) => 22 - v * 17;
+  function lfoShape(shape) {
+    let d = "";
+    const n = shape === "square" || shape === "sh" ? 0 : 64;
+    if (shape === "square") d = `M4 ${LY(1)}L${LX(0.5)} ${LY(1)}L${LX(0.5)} ${LY(-1)}L${LX(1)} ${LY(-1)}`;
+    else if (shape === "sh") SH_STEPS.forEach((v, i) => { d += `${i ? "L" : "M"}${LX(i / 8).toFixed(1)} ${LY(v).toFixed(1)}L${LX((i + 1) / 8).toFixed(1)} ${LY(v).toFixed(1)}`; });
+    else for (let i = 0; i <= n; i++) { const ph = i / n; d += `${i ? "L" : "M"}${LX(ph).toFixed(1)} ${LY(lfoAt(shape, ph)).toFixed(1)}`; }
+    return `<line class="viz-mid" x1="4" y1="22" x2="116" y2="22"/><path class="viz-line" d="${d}"/>`;
+  }
+  let modQueued = false;
+  function scheduleMod() { if (!modQueued) { modQueued = true; requestAnimationFrame(() => { modQueued = false; drawMod(); }); } }
+  function drawMod() {
+    envViz.forEach((v, i) => {
+      if (!v || !v.svg.isConnected) return;
+      const dot = v.svg.querySelector(".viz-dot"), at = engine.node ? envDot(v.E, liveEnv[i][0], liveEnv[i][1]) : null;
+      if (at) { dot.setAttribute("cx", at[0].toFixed(1)); dot.setAttribute("cy", at[1].toFixed(1)); } else dot.setAttribute("cx", -10);
+    });
+    lfoViz.forEach((v, i) => {
+      if (!v || !v.svg.isConnected) return;
+      const dot = v.svg.querySelector(".viz-dot"), st = liveLfo[i];
+      if (!st) { dot.setAttribute("cx", -10); return; }
+      dot.setAttribute("cx", LX(st[0]).toFixed(1));
+      dot.setAttribute("cy", LY(lfoAt(v.L.shape, st[0], v.L.shape === "sh" ? st[1] : undefined)).toFixed(1));
+    });
   }
 
   // ---- filter response (the engine's state-variable filter, evaluated exactly) ---------------
@@ -491,7 +547,7 @@
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 4000);
     };
-    worker.postMessage({ type: "export", reqId: id, osc: k, normalize: P.osc[k].norm, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain: P.grain });
+    worker.postMessage({ type: "export", reqId: id, osc: k, normalize: true, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain: P.grain });
   }
 
   // ---- keyboards and MIDI ------------------------------------------------------------
