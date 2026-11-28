@@ -1,7 +1,12 @@
 /* Waverunner synth engine (AudioWorklet).
    8 voices. Each voice runs six wavetable oscillators with up to 8 unison voices each,
    then a drive + state-variable filter (12 or 24 dB), an amp envelope, a mod envelope,
-   and two free-running LFOs. Tables arrive from waverunner-tables.js already band-limited. */
+   and four free-running LFOs. Tables arrive from waverunner-tables.js already band-limited.
+
+   Analog: every oscillator and unison voice gets its own small fixed tuning error per note
+   and a slow random pitch drift, and each voice's filter cutoff is off by a little, the way
+   no two voices of a hardware synth are quite the same. Glide slides each new note from
+   the last note played. */
 
 const SIZE = 2048, LEVELS = 9, MAX_UNI = 8, MAX_VOICES = 8, FADE_SEC = 0.03;
 const DESTS = ["none", "pos", "cutoff", "res", "pitch", "vol", "pan"];
@@ -12,6 +17,10 @@ class Voice {
     this.e1 = { stage: 0, level: 0 }; this.e2 = { stage: 0, level: 0 };
     this.f = new Float64Array(8);  // filter state: 2 channels x 2 stages x 2 integrators
     this.ph = Array.from({ length: 6 }, () => new Float64Array(MAX_UNI));
+    this.slop = new Float64Array(6 * MAX_UNI);     // fixed tuning error per note, -1..1
+    this.drift = new Float64Array(6 * MAX_UNI);    // slow wander, -1..1
+    this.driftTo = new Float64Array(6 * MAX_UNI);
+    this.cutSlop = 0; this.slide = 0; this.cut = 0; this.res = 0;
   }
 }
 
@@ -45,7 +54,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.old = new Array(6).fill(null);
     this.fade = new Float64Array(6);
     this.voices = Array.from({ length: MAX_VOICES }, () => new Voice());
-    this.lfoPh = [0, 0]; this.lfoSH = [0, 0];
+    this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1;
     this.pos = 0.35; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
     this.port.onmessage = ({ data }) => this.onMessage(data);
@@ -67,7 +76,16 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     if (!v) v = this.voices.find((x) => !x.active);
     if (!v) v = this.voices.reduce((a, b) => (a.age < b.age ? a : b));
     const fresh = !v.active;
+    // Glide starts from wherever the most recent note is sounding right now (mid-slide included).
+    const glide = this.p ? this.p.glide : 0;
+    let from = this.lastNote, newest = null;
+    for (const x of this.voices) if (x.active && x.gate && (!newest || x.age > newest.age)) newest = x;
+    if (newest) from = newest.note + newest.slide;
+    v.slide = glide > 0 && from >= 0 ? from - note : 0;
+    this.lastNote = note;
     v.note = note; v.vel = vel; v.gate = true; v.active = true; v.age = this.clock++;
+    for (let i = 0; i < v.slop.length; i++) { v.slop[i] = Math.random() * 2 - 1; v.drift[i] = v.driftTo[i] = Math.random() * 2 - 1; }
+    v.cutSlop = Math.random() * 2 - 1;
     v.e1.stage = 1; v.e2.stage = 1;
     if (fresh) {
       v.e1.level = 0; v.e2.level = 0; v.f.fill(0);
@@ -83,20 +101,21 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     const blockSec = N / sampleRate;
 
     // Global LFOs (control rate, once per block).
-    const lfo = [0, 1].map((i) => {
-      const P = p.lfo[i], prev = this.lfoPh[i];
+    const globalMod = { pos: this.wheel * 0.5, cutoff: 0, res: 0, pitch: 0, vol: 0, pan: 0 };
+    p.lfo.forEach((P, i) => {
+      const prev = this.lfoPh[i];
       this.lfoPh[i] = (prev + P.rate * blockSec) % 1;
       if (this.lfoPh[i] < prev) this.lfoSH[i] = Math.random() * 2 - 1;
-      return lfoValue(P.shape, this.lfoPh[i], this.lfoSH[i]);
+      if (P.dest !== "none" && P.amt) globalMod[P.dest] += P.amt * lfoValue(P.shape, this.lfoPh[i], this.lfoSH[i]);
     });
-    const globalMod = { pos: this.wheel * 0.5, cutoff: 0, res: 0, pitch: 0, vol: 0, pan: 0 };
-    [0, 1].forEach((i) => { const d = p.lfo[i].dest; if (d !== "none") globalMod[d] += p.lfo[i].amt * lfo[i]; });
+    const analog = p.analog || 0, driftK = 1 - Math.exp(-blockSec / 0.35), retarget = blockSec / 0.6;
+    const glideK = p.glide > 0 ? Math.exp(-blockSec / (p.glide / 4.6)) : 0;
 
     // Smooth the position knob (about 20 ms) so turning it doesn't zipper.
     this.pos += (p.pos - this.pos) * (1 - Math.exp(-blockSec / 0.02));
     for (let k = 0; k < 6; k++) if (this.fade[k] > 0) this.fade[k] = Math.max(0, this.fade[k] - blockSec / FADE_SEC);
 
-    let shownPos = Math.min(1, Math.max(0, this.pos + globalMod.pos)), newest = -1;
+    let shownPos = Math.min(1, Math.max(0, this.pos + globalMod.pos)), newest = -1, newestV = null;
 
     for (const v of this.voices) {
       if (!v.active) continue;
@@ -110,8 +129,13 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       if (p.env2.dest !== "none") mod[p.env2.dest] += p.env2.amt * e2;
 
       const pos = Math.min(1, Math.max(0, this.pos + mod.pos));
-      if (v.age > newest) { newest = v.age; shownPos = pos; }
-      const baseSemi = v.note - 69 + this.bend + mod.pitch * 12;
+      if (v.age > newest) { newest = v.age; shownPos = pos; newestV = v; }
+      v.slide *= glideK;
+      if (analog > 0) for (let i = 0; i < v.drift.length; i++) {
+        if (Math.random() < retarget) v.driftTo[i] = Math.random() * 2 - 1;
+        v.drift[i] += (v.driftTo[i] - v.drift[i]) * driftK;
+      }
+      const baseSemi = v.note + v.slide - 69 + this.bend + mod.pitch * 12;
 
       for (let k = 0; k < 6; k++) {
         const o = p.osc[k], tab = this.tables[k];
@@ -126,7 +150,9 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         const uniPhases = v.ph[k];
         for (let u = 0; u < U; u++) {
           const spreadPos = U > 1 ? (2 * u) / (U - 1) - 1 : 0;
-          const semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5;
+          const j = k * MAX_UNI + u;
+          // Analog: up to ±6 cents fixed per note and ±10 cents of slow drift at 100%.
+          const semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
           const freq = 440 * Math.pow(2, semis / 12), inc = freq / sampleRate;
           // Pick the biggest band-limited table whose top harmonic stays under Nyquist.
           const l = Math.min(LEVELS - 1, Math.max(0, Math.ceil(Math.log2(Math.max(1e-9, (1024 * freq) / (sampleRate / 2))))));
@@ -160,8 +186,10 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       // Filter: drive, then a TPT state-variable filter (two in series for 24 dB).
       const F = p.filter;
       if (F.type !== "off") {
-        const cutoff = Math.min(sampleRate * 0.45, Math.max(20, F.cutoff * Math.pow(2, (F.keytrack * (v.note - 60)) / 12 + mod.cutoff * 6)));
+        // Analog: each voice's cutoff is off by up to a third of an octave at 100%.
+        const cutoff = Math.min(sampleRate * 0.45, Math.max(20, F.cutoff * Math.pow(2, (F.keytrack * (v.note - 60)) / 12 + mod.cutoff * 6 + analog * v.cutSlop / 3)));
         const res = Math.min(0.98, Math.max(0, F.res + mod.res));
+        v.cut = cutoff; v.res = Math.min(1, res);
         const gg = Math.tan(Math.PI * cutoff / sampleRate), kk = 2 - 2 * res * 0.98;
         const a1 = 1 / (1 + gg * (gg + kk)), a2 = gg * a1, a3 = gg * a2;
         const drive = 1 + F.drive * 8, stages = F.type === "lp24" ? 2 : 1;
@@ -197,7 +225,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.lastPost += blockSec;
     if (this.lastPost > 1 / 30) {
       this.lastPost = 0;
-      this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length });
+      this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
+        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0 });
     }
     return true;
   }

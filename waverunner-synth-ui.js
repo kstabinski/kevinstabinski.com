@@ -24,13 +24,14 @@
 
   // ---- patch ---------------------------------------------------------------
   const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, norm: true, ...x });
+  const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt });
   const INIT = {
-    pos: 0.35, grain: 0.05, master: 0.7,
+    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0,
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
     env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
     env2: { a: 0.01, d: 0.6, s: 0.2, r: 0.5, dest: "cutoff", amt: 0.35 },
-    lfo: [{ shape: "tri", rate: 0.15, dest: "pos", amt: 0.12 }, { shape: "sine", rate: 5, dest: "pitch", amt: 0 }],
+    lfo: [lfo("tri", 0.15, "pos"), lfo("sine", 5, "pitch"), lfo("sine", 0.4, "cutoff"), lfo("sh", 2, "pan")],
   };
   const merge = (base, over) => {
     const out = JSON.parse(JSON.stringify(base));
@@ -55,6 +56,42 @@
       osc: [{ on: false }, { on: false }, {}, { on: true, level: 0.6, uni: 4, detune: 0.35 }, { on: true, level: 0.45, oct: -1 }, { on: true, level: 0.6, uni: 4, detune: 0.35, spread: 0.9 }],
       filter: { type: "lp12", cutoff: 3000, res: 0.1 }, env1: { a: 1.5, d: 1, s: 1, r: 3 }, env2: { dest: "none", amt: 0 },
       lfo: [{ shape: "saw", rate: 0.03, dest: "pos", amt: 1 }, { amt: 0 }] }),
+
+    // Analog-style patches: detuned, drifting oscillators into a driven low-pass, the way
+    // a poly or mono synth from the 70s and 80s is set up. The run still sets the waves.
+    "Analog \u00b7 Warm Poly Pad": merge(INIT, { pos: 0.3, grain: 0.1, analog: 0.65,
+      osc: [{ level: 0.7, uni: 4, detune: 0.22, spread: 0.85 }, { level: 0.28, uni: 2, detune: 0.12, spread: 0.6 }, {}, {}, {}, {}],
+      filter: { type: "lp24", cutoff: 1600, res: 0.18, drive: 0.25, keytrack: 0.35 },
+      env1: { a: 0.7, d: 1.4, s: 0.85, r: 1.8 }, env2: { a: 1.2, d: 2, s: 0.6, r: 2, dest: "cutoff", amt: 0.18 },
+      lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}] }),
+    "Analog \u00b7 Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
+      osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2, norm: true }, {}, {}, {}],
+      filter: { type: "lp24", cutoff: 260, res: 0.5, drive: 0.65, keytrack: 0.45 },
+      env1: { a: 0.003, d: 0.45, s: 0.65, r: 0.12 }, env2: { a: 0.002, d: 0.32, s: 0.08, r: 0.2, dest: "cutoff", amt: 0.55 } }),
+    "Analog \u00b7 Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
+      osc: [{ level: 0.45, uni: 2, detune: 0.1 }, { level: 0.75, uni: 3, detune: 0.16, spread: 0.6 }, {}, {}, {}, {}],
+      filter: { type: "lp12", cutoff: 520, res: 0.12, drive: 0.35, keytrack: 0.4 },
+      env1: { a: 0.06, d: 0.6, s: 0.8, r: 0.35 }, env2: { a: 0.09, d: 0.55, s: 0.35, r: 0.4, dest: "cutoff", amt: 0.5 },
+      lfo: [{}, { shape: "sine", rate: 5.4, dest: "pitch", amt: 0.006 }, {}, {}] }),
+    "Analog \u00b7 Poly Pluck": merge(INIT, { pos: 0.5, grain: 0.03, analog: 0.4,
+      osc: [{ level: 0.55, uni: 2, detune: 0.07 }, { level: 0.7 }, {}, {}, {}, {}],
+      filter: { type: "lp24", cutoff: 420, res: 0.32, drive: 0.2, keytrack: 0.5 },
+      env1: { a: 0.002, d: 0.5, s: 0, r: 0.45 }, env2: { a: 0.001, d: 0.24, s: 0, r: 0.3, dest: "cutoff", amt: 0.62 } }),
+    "Analog \u00b7 Glide Lead": merge(INIT, { pos: 0.7, grain: 0.04, analog: 0.5, glide: 0.09,
+      osc: [{ on: false }, { level: 0.8, uni: 2, detune: 0.06 }, {}, {}, {}, { on: true, oct: 1, level: 0.18 }],
+      filter: { type: "lp24", cutoff: 1300, res: 0.38, drive: 0.45, keytrack: 0.5 },
+      env1: { a: 0.01, d: 0.3, s: 0.85, r: 0.25 }, env2: { a: 0.005, d: 0.4, s: 0.3, r: 0.3, dest: "cutoff", amt: 0.3 },
+      lfo: [{}, { shape: "sine", rate: 5.2, dest: "pitch", amt: 0.007 }, {}, {}] }),
+    "Analog \u00b7 Tape Keys": merge(INIT, { pos: 0.25, grain: 0.12, analog: 0.75,
+      osc: [{ level: 0.75 }, { on: false }, {}, {}, { on: true, oct: 1, level: 0.15 }, {}],
+      filter: { type: "lp12", cutoff: 2100, res: 0.08, drive: 0.3, keytrack: 0.3 },
+      env1: { a: 0.004, d: 1.6, s: 0.25, r: 0.7 }, env2: { dest: "none", amt: 0 },
+      lfo: [{}, { shape: "sine", rate: 0.6, dest: "pitch", amt: 0.004 }, { shape: "sine", rate: 4.5, dest: "vol", amt: 0.05 }, {}] }),
+    "Analog \u00b7 String Machine": merge(INIT, { pos: 0.15, grain: 0.2, analog: 0.6,
+      osc: [{ level: 0.65, uni: 6, detune: 0.3, spread: 1 }, { on: false }, {}, {}, {}, {}],
+      filter: { type: "lp12", cutoff: 3200, res: 0.05, drive: 0.15, keytrack: 0.3 },
+      env1: { a: 0.45, d: 1, s: 0.9, r: 1.4 }, env2: { dest: "none", amt: 0 },
+      lfo: [{ shape: "tri", rate: 0.05, dest: "pos", amt: 0.1 }, { shape: "tri", rate: 0.8, dest: "pitch", amt: 0.003 }, {}, {}] }),
   };
   const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? merge(INIT, s) : null; } catch (e) { return null; } };
   let P = load() || merge(INIT, {});
@@ -63,6 +100,7 @@
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
+  let liveCut = 0, liveRes = 0;
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
   function startEngine() {
@@ -74,7 +112,7 @@
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
       const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
       node.connect(ctx.destination);
-      node.port.onmessage = ({ data }) => { if (data.type === "state") { shownPos = data.pos; voicesOn = data.voices; scheduleDraw(); } };
+      node.port.onmessage = ({ data }) => { if (data.type === "state") { shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res; scheduleDraw(); } };
       engine.ctx = ctx; engine.node = node;
       sendParams();
       if (engine.pending) { sendTables(engine.pending); engine.pending = null; }
@@ -129,7 +167,7 @@
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
   const A0 = Math.PI * 0.75, SPAN = Math.PI * 1.5;
-  function knob({ label, min, max, get, set, def, log = false, step = 0, fmt, big = false, bipolar = false }) {
+  function knob({ label, min, max, get, set, def, log = false, step = 0, fmt, big = false, bipolar = false, sq = false }) {
     const wrap = document.createElement("div");
     wrap.className = "knob" + (big ? " big" : "");
     const id = "k" + Math.random().toString(36).slice(2, 8);
@@ -147,8 +185,14 @@
     dial.setAttribute("aria-labelledby", id + "l");
     dial.appendChild(svg);
     wrap.append(dial, lab, out);
-    const toN = (x) => (log ? Math.log(x / min) / Math.log(max / min) : (x - min) / (max - min));
-    const fromN = (n) => { let x = log ? min * Math.pow(max / min, n) : min + n * (max - min); if (step) x = Math.round(x / step) * step; return Math.min(max, Math.max(min, x)); };
+    // sq: bipolar knob with a squared curve, so small amounts (vibrato, drift) are easy to set.
+    const toN = (x) => (sq ? 0.5 + 0.5 * Math.sign(x) * Math.sqrt(Math.abs(x) / max) : log ? Math.log(x / min) / Math.log(max / min) : (x - min) / (max - min));
+    const fromN = (n) => {
+      let x;
+      if (sq) { const u = 2 * n - 1; x = Math.sign(u) * u * u * max; } else x = log ? min * Math.pow(max / min, n) : min + n * (max - min);
+      if (step) x = Math.round(x / step) * step;
+      return Math.min(max, Math.max(min, x));
+    };
     const show = () => {
       const x = get(), n = Math.min(1, Math.max(0, toN(x)));
       const from = bipolar ? A0 + SPAN / 2 : A0, to = A0 + SPAN * n;
@@ -174,6 +218,7 @@
       else if (e.key === "Home") { put(0); e.preventDefault(); } else if (e.key === "End") { put(1); e.preventDefault(); }
     });
     show();
+    wrap.refresh = show;
     return wrap;
   }
 
@@ -195,6 +240,11 @@
   const hz = (x) => (x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " kHz" : Math.round(x) + " Hz");
   const lfoHz = (x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz";
   const signed = (x) => (x > 0 ? "+" : "") + x;
+  const amtFmt = (dest) => (x) => {
+    if (dest() === "pitch") { const st = x * 12; return (st > 0 ? "+" : st < 0 ? "\u2212" : "") + (Math.abs(st) < 1 ? Math.round(Math.abs(st) * 100) + "\u00a2" : Math.abs(st).toFixed(1) + " st"); }
+    if (dest() === "cutoff") { const oc = x * 6; return (oc > 0 ? "+" : oc < 0 ? "\u2212" : "") + Math.abs(oc).toFixed(Math.abs(oc) < 1 ? 2 : 1) + " oct"; }
+    return spct(x);
+  };
   const panFmt = (x) => (Math.abs(x) < 0.005 ? "C" : (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100));
 
   // ---- build -------------------------------------------------------------------------
@@ -218,6 +268,8 @@
     glob.append(
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
       knob({ label: "Grain", big: true, min: 0.01, max: 0.4, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
+      knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
+      knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: (x) => (x < 0.001 ? "Off" : sec(x)) }),
       knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
     );
     onChange = () => { if (P.grain !== lastGrain) { lastGrain = P.grain; requestTables(120); } };
@@ -261,9 +313,22 @@
     });
 
     const [fc, fk] = card("filter", "Filter", select("Type", FILTERS, () => P.filter.type, (v) => { P.filter.type = v; }));
+    const graph = document.createElementNS(NS, "svg");
+    graph.setAttribute("viewBox", `0 0 ${FG.W} ${FG.H}`); graph.setAttribute("class", "fgraph");
+    graph.setAttribute("role", "img"); graph.setAttribute("aria-label", "Filter response: drag left and right for cutoff, up and down for resonance");
+    fc.insertBefore(graph, fk);
+    filterGraph.svg = graph;
+    let fdrag = null;
+    const fromEvent = (e) => { const r = graph.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    graph.addEventListener("pointerdown", (e) => { graph.setPointerCapture(e.pointerId); fdrag = true; dragFilter(fromEvent(e)); e.preventDefault(); });
+    graph.addEventListener("pointermove", (e) => { if (fdrag) dragFilter(fromEvent(e)); });
+    graph.addEventListener("pointerup", () => { fdrag = null; }); graph.addEventListener("pointercancel", () => { fdrag = null; });
+    const cutKnob = knob({ label: "Cutoff", min: 20, max: 20000, log: true, def: INIT.filter.cutoff, get: () => P.filter.cutoff, set: (v) => { P.filter.cutoff = v; }, fmt: hz });
+    const resKnob = knob({ label: "Res", min: 0, max: 1, def: INIT.filter.res, get: () => P.filter.res, set: (v) => { P.filter.res = v; }, fmt: pct });
+    filterGraph.knobs = [cutKnob, resKnob];
     fk.append(
-      knob({ label: "Cutoff", min: 20, max: 20000, log: true, def: INIT.filter.cutoff, get: () => P.filter.cutoff, set: (v) => { P.filter.cutoff = v; }, fmt: hz }),
-      knob({ label: "Res", min: 0, max: 1, def: INIT.filter.res, get: () => P.filter.res, set: (v) => { P.filter.res = v; }, fmt: pct }),
+      cutKnob,
+      resKnob,
       knob({ label: "Drive", min: 0, max: 1, def: 0, get: () => P.filter.drive, set: (v) => { P.filter.drive = v; }, fmt: pct }),
       knob({ label: "Key track", min: 0, max: 1, def: INIT.filter.keytrack, get: () => P.filter.keytrack, set: (v) => { P.filter.keytrack = v; }, fmt: pct }),
     );
@@ -280,7 +345,7 @@
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
         knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
-      if (withDest) kk.append(knob({ label: "Amount", min: -1, max: 1, bipolar: true, def: 0, get: () => E.amt, set: (v) => { E.amt = v; }, fmt: spct }));
+      if (withDest) kk.append(knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => E.amt, set: (v) => { E.amt = v; }, fmt: amtFmt(() => E.dest) }));
       draw();
       return c;
     };
@@ -291,11 +356,11 @@
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
       kk.append(
         knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
-        knob({ label: "Amount", min: -1, max: 1, bipolar: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; }, fmt: spct }),
+        knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; }, fmt: amtFmt(() => L.dest) }),
       );
       return c;
     };
-    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), lfoCard(0), lfoCard(1));
+    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), ...P.lfo.map((_, i) => lfoCard(i)));
     scheduleDraw();
   }
 
@@ -305,6 +370,7 @@
   function draw() {
     const pos = engine.node && voicesOn ? shownPos : P.pos;
     drawMap(pos);
+    filterGraph();
     const dpr = window.devicePixelRatio || 1;
     for (const { cv, k } of scopes) {
       const w = cv.clientWidth, h = cv.clientHeight;
@@ -335,6 +401,51 @@
       const w = Math.min(1, P.grain), s = pos * (1 - w);
       $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
     }
+  }
+
+  // ---- filter response (the engine's state-variable filter, evaluated exactly) ---------------
+  const FG = { W: 320, H: 120, top: 8, bot: 16, lo: 20, hi: 20000, dbTop: 24, dbBot: -36, sr: 48000 };
+  const fx = (f) => (Math.log(f / FG.lo) / Math.log(FG.hi / FG.lo)) * FG.W;
+  const fy = (db) => FG.top + ((FG.dbTop - Math.max(FG.dbBot, Math.min(FG.dbTop, db))) / (FG.dbTop - FG.dbBot)) * (FG.H - FG.top - FG.bot);
+  function responseDb(type, cutoff, res, f) {
+    const g = Math.tan(Math.PI * Math.min(cutoff, FG.sr * 0.45) / FG.sr), k = 2 - 2 * res * 0.98;
+    const w = Math.tan(Math.PI * Math.min(f, FG.sr * 0.499) / FG.sr) / g;   // s on the unit circle, prewarped
+    const dRe = 1 - w * w, dIm = k * w, den = Math.hypot(dRe, dIm);
+    let mag = type === "hp12" ? (w * w) / den : type === "bp12" ? w / den : 1 / den;
+    if (type === "lp24") mag *= mag;
+    return 20 * Math.log10(Math.max(mag, 1e-6));
+  }
+  function curvePath(type, cutoff, res) {
+    let d = "";
+    for (let i = 0; i <= 160; i++) {
+      const f = FG.lo * Math.pow(FG.hi / FG.lo, i / 160);
+      const db = type === "off" ? 0 : responseDb(type, cutoff, res, f);
+      d += (i ? "L" : "M") + fx(f).toFixed(1) + " " + fy(db).toFixed(1);
+    }
+    return d;
+  }
+  function filterGraph() {
+    const svg = filterGraph.svg;
+    if (!svg) return;
+    const F = P.filter, live = engine.node && voicesOn && liveCut > 0 && F.type !== "off";
+    let grid = "";
+    [100, 1000, 10000].forEach((f) => { grid += `<line class="fg-grid" x1="${fx(f)}" y1="${FG.top}" x2="${fx(f)}" y2="${FG.H - FG.bot}"/><text class="fg-lab" x="${fx(f) + 3}" y="${FG.H - 4}">${f >= 1000 ? f / 1000 + "k" : f}</text>`; });
+    grid += `<line class="fg-zero" x1="0" y1="${fy(0)}" x2="${FG.W}" y2="${fy(0)}"/>`;
+    const base = curvePath(F.type, F.cutoff, F.res);
+    const area = base + `L${FG.W} ${FG.H - FG.bot}L0 ${FG.H - FG.bot}Z`;
+    let html = grid + `<path class="fg-area" d="${area}"/><path class="fg-line${live ? " dim" : ""}" d="${base}"/>`;
+    if (live) html += `<path class="fg-live" d="${curvePath(F.type, liveCut, liveRes)}"/>`;
+    if (F.type !== "off") {
+      const hx = fx(Math.min(FG.hi, Math.max(FG.lo, F.cutoff))), hy = fy(responseDb(F.type, F.cutoff, F.res, F.cutoff));
+      html += `<circle class="fg-handle" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5"/>`;
+    }
+    svg.innerHTML = html;
+  }
+  function dragFilter([nx, ny]) {
+    P.filter.cutoff = Math.round(FG.lo * Math.pow(FG.hi / FG.lo, Math.min(1, Math.max(0, nx))));
+    P.filter.res = Math.round(Math.min(1, Math.max(0, 1 - (ny - 0.1) / 0.8)) * 100) / 100;
+    (filterGraph.knobs || []).forEach((k) => k.refresh && k.refresh());
+    changed();
   }
 
   let mapCache = null;
