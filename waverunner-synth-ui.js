@@ -27,7 +27,7 @@
   const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, ...x });
   const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt });
   const INIT = {
-    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0,
+    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, vel: { amp: 0.75, cut: 0 },
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
     env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
@@ -135,7 +135,8 @@
     engine.node.port.postMessage({ type: "tables", oscs: msg.oscs }, transfer);
   }
   async function noteOn(note, vel = 0.8) {
-    keyState(note, true);
+    keyState(note, true, vel);
+    showVel(vel);
     try { await startEngine(); } catch (e) { return; }
     if (engine.ctx.state !== "running") engine.ctx.resume();
     engine.node.port.postMessage({ type: "noteOn", note, vel });
@@ -146,9 +147,7 @@
   // ---- tables (background worker) ---------------------------------------------
   let worker = null;
   try { worker = new Worker("waverunner-tables.js"); } catch (e) { worker = null; }
-  const exports = {};
   if (worker) worker.onmessage = ({ data }) => {
-    if (data.type === "export") { const done = exports[data.reqId]; delete exports[data.reqId]; if (done) done(data.frames); return; }
     if (data.type === "error") { say(data.message); return; }
     if (typeof data.reqId !== "number" || data.reqId < gotId) return;
     gotId = data.reqId;
@@ -291,10 +290,7 @@
       pow.innerHTML = `<span class="led" aria-hidden="true"></span>`; pow.append(O.name);
       pow.addEventListener("click", () => { o.on = !o.on; pow.setAttribute("aria-pressed", String(o.on)); c.classList.toggle("off", !o.on); changed(); });
       const sub = document.createElement("span"); sub.className = "osc-sub"; sub.textContent = O.sub;
-      const dl = document.createElement("button"); dl.type = "button"; dl.className = "mini"; dl.textContent = ".wav";
-      dl.title = `Download ${O.name} as a wavetable for Serum or Vital`; dl.setAttribute("aria-label", dl.title);
-      dl.addEventListener("click", () => exportOsc(k));
-      head.append(pow, sub, dl);
+      head.append(pow, sub);
       sub.title = O.sub;
       const cv = document.createElement("canvas"); cv.className = "scope"; cv.setAttribute("role", "img");
       cv.setAttribute("aria-label", `${O.name} wave at the current position`);
@@ -330,11 +326,13 @@
     const cutKnob = knob({ label: "Cutoff", min: 20, max: 20000, log: true, def: INIT.filter.cutoff, get: () => P.filter.cutoff, set: (v) => { P.filter.cutoff = v; }, fmt: hz });
     const resKnob = knob({ label: "Res", min: 0, max: 1, def: INIT.filter.res, get: () => P.filter.res, set: (v) => { P.filter.res = v; }, fmt: pct });
     filterGraph.knobs = [cutKnob, resKnob];
+    const velCutKnob = knob({ label: "Vel", min: 0, max: 1, def: 0, get: () => P.vel.cut, set: (v) => { P.vel.cut = v; }, fmt: pct });
     fk.append(
       cutKnob,
       resKnob,
       knob({ label: "Drive", min: 0, max: 1, def: 0, get: () => P.filter.drive, set: (v) => { P.filter.drive = v; }, fmt: pct }),
       knob({ label: "Key track", min: 0, max: 1, def: INIT.filter.keytrack, get: () => P.filter.keytrack, set: (v) => { P.filter.keytrack = v; }, fmt: pct }),
+      velCutKnob,
     );
     const envCard = (title, E, I, withDest, which) => {
       const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 200 52"); g.setAttribute("class", "envg");
@@ -347,6 +345,7 @@
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
         knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
+      if (!withDest) kk.append(knob({ label: "Vel", min: 0, max: 1, def: INIT.vel.amp, get: () => P.vel.amp, set: (v) => { P.vel.amp = v; }, fmt: pct }));
       if (withDest) kk.append(knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => E.amt, set: (v) => { E.amt = v; }, fmt: amtFmt(() => E.dest) }));
       draw();
       return c;
@@ -552,22 +551,6 @@
     if (dot) { c.setAttribute("cx", dot[0]); c.setAttribute("cy", dot[1]); }
   }
 
-  // ---- export ---------------------------------------------------------------------
-  let exportSeq = 0;
-  function exportOsc(k) {
-    if (!worker || !run) return;
-    const id = "x" + (++exportSeq);
-    exports[id] = (frames) => {
-      const slug = (run.day || "run").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "run";
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(W.wavetableWav(frames, `${run.day} ${OSC[k].name}`));
-      a.download = `waverunner_${slug}_${OSC[k].file}${k < 3 ? "_grain-" + Math.round(P.grain * 1000) / 10 : ""}.wav`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    };
-    worker.postMessage({ type: "export", reqId: id, osc: k, normalize: true, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain: P.grain });
-  }
-
   // ---- keyboards and MIDI ------------------------------------------------------------
   let octave = 4;
   // Computer keyboard, laid out like Ableton's: A W S E D F T G Y H U J K O L P ;
@@ -596,27 +579,42 @@
   }
   // Mouse and touch: press a key, or hold and slide across the piano for a glissando.
   let padNote = -1, padId = null;
-  const noteUnder = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const k = el && el.closest && el.closest(".key"); return k && keysBox.contains(k) ? +k.dataset.note : -1; };
-  const padTo = (n) => { if (n === padNote) return; if (padNote >= 0) noteOff(padNote); padNote = n; if (n >= 0) noteOn(n, 0.8); };
-  keysBox.addEventListener("pointerdown", (e) => { const n = noteUnder(e); if (n < 0) return; padId = e.pointerId; keysBox.setPointerCapture(e.pointerId); padTo(n); e.preventDefault(); });
-  keysBox.addEventListener("pointermove", (e) => { if (padId === e.pointerId) padTo(noteUnder(e)); });
-  const padEnd = (e) => { if (padId !== e.pointerId) return; padId = null; padTo(-1); };
+  // Velocity from where the key is pressed: near the top is soft, near the bottom is hard.
+  const keyUnder = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const k = el && el.closest && el.closest(".key"); return k && keysBox.contains(k) ? k : null; };
+  const velOf = (k, e) => { const r = k.getBoundingClientRect(); return Math.min(1, Math.max(0.15, 0.15 + 0.85 * (e.clientY - r.top) / r.height)); };
+  const padTo = (k, e) => { const n = k ? +k.dataset.note : -1; if (n === padNote) return; if (padNote >= 0) noteOff(padNote); padNote = n; if (n >= 0) noteOn(n, velOf(k, e)); };
+  keysBox.addEventListener("pointerdown", (e) => { const k = keyUnder(e); if (!k) return; padId = e.pointerId; keysBox.setPointerCapture(e.pointerId); padTo(k, e); e.preventDefault(); });
+  keysBox.addEventListener("pointermove", (e) => { if (padId === e.pointerId) padTo(keyUnder(e), e); });
+  const padEnd = (e) => { if (padId !== e.pointerId) return; padId = null; padTo(null, e); };
   keysBox.addEventListener("pointerup", padEnd); keysBox.addEventListener("pointercancel", padEnd);
-  function keyState(n, on) { const k = keysBox.querySelector(`[data-note="${n}"]`); if (k) k.classList.toggle("on", on); }
+  function keyState(n, on, vel) {
+    const k = keysBox.querySelector(`[data-note="${n}"]`);
+    if (!k) return;
+    k.classList.toggle("on", on);
+    if (on && vel != null) k.style.setProperty("--v", vel.toFixed(2));   // the lit key gets brighter the harder it's played
+  }
+  // Velocity readout: the last note's velocity, as MIDI's 1-127.
+  function showVel(v) {
+    const n = Math.max(1, Math.min(127, Math.round(v * 127)));
+    $("syn-vel-num").textContent = "Vel " + n;
+    $("syn-vel-bar").style.width = (n / 127 * 100).toFixed(1) + "%";
+  }
   $("syn-oct-down").addEventListener("click", () => { allOff(); held.clear(); octave = Math.max(0, octave - 1); markRange(); });
   $("syn-oct-up").addEventListener("click", () => { allOff(); held.clear(); octave = Math.min(6, octave + 1); markRange(); });
 
   const held = new Map();
+  let compVel = 100;   // computer-keyboard velocity, changed with C and V like Ableton
   const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
   window.addEventListener("keydown", (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const key = e.key.toLowerCase();
+    if (key === "c" || key === "v") { compVel = Math.max(1, Math.min(127, compVel + (key === "v" ? 20 : -20))); showVel(compVel / 127); return; }
     if (key === "z") { allOff(); held.clear(); octave = Math.max(0, octave - 1); markRange(); return; }
     if (key === "x") { allOff(); held.clear(); octave = Math.min(6, octave + 1); markRange(); return; }
     const i = QWERTY.indexOf(key);
     if (i < 0 || held.has(key)) return;
     const n = 12 * (octave + 1) + i;
-    held.set(key, n); noteOn(n, 0.8);
+    held.set(key, n); noteOn(n, compVel / 127);
   });
   window.addEventListener("keyup", (e) => { const key = e.key.toLowerCase(); if (held.has(key)) { noteOff(held.get(key)); held.delete(key); } });
   window.addEventListener("blur", () => { held.forEach((n) => noteOff(n)); held.clear(); });
@@ -654,6 +652,47 @@
     if (!pr) return;
     const grainBefore = P.grain;
     P = merge(INIT, pr); build(); save(); sendParams();
+    if (P.grain !== grainBefore) requestTables();
+  });
+
+  // Randomize within ranges that stay musical: 1-3 oscillators, a sensible filter, one of
+  // three envelope characters, and LFOs that move things gently. Master volume is kept.
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rlog = (a, b) => a * Math.pow(b / a, Math.random());
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  function randomPatch() {
+    const R = merge(INIT, {});
+    R.master = P.master;
+    R.pos = Math.random(); R.grain = rlog(0.02, 0.2); R.analog = rnd(0.15, 0.7); R.glide = chance(0.25) ? rlog(0.02, 0.15) : 0;
+    R.vel = { amp: rnd(0.4, 0.95), cut: chance(0.5) ? rnd(0.1, 0.5) : 0 };
+    const count = pick([1, 2, 2, 2, 3]), on = new Set();
+    on.add(Math.floor(Math.random() * 3));                     // always one road oscillator
+    while (on.size < count) on.add(Math.floor(Math.random() * 6));
+    R.osc = R.osc.map((o, k) => ({ ...o, on: on.has(k), level: rnd(0.4, 0.85), pan: chance(0.3) ? rnd(-0.35, 0.35) : 0,
+      oct: pick([0, 0, 0, -1, -1, 1, -2]), semi: chance(0.15) ? pick([7, 12, -12, 5]) : 0, fine: chance(0.3) ? Math.round(rnd(-12, 12)) : 0,
+      uni: pick([1, 1, 2, 3, 4, 6]), detune: rnd(0.05, 0.35), spread: rnd(0.3, 1) }));
+    R.filter = { type: pick(["lp24", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
+    const kind = pick(["pluck", "keys", "pad"]);
+    R.env1 = kind === "pluck" ? { a: rlog(0.001, 0.01), d: rlog(0.2, 0.8), s: rnd(0, 0.3), r: rlog(0.2, 0.6) }
+      : kind === "keys" ? { a: rlog(0.003, 0.03), d: rlog(0.4, 1.5), s: rnd(0.3, 0.75), r: rlog(0.3, 0.9) }
+      : { a: rlog(0.2, 1.5), d: rlog(0.5, 2), s: rnd(0.6, 0.95), r: rlog(0.8, 3) };
+    const e2dest = pick(["cutoff", "cutoff", "cutoff", "pos", "none"]);
+    R.env2 = { a: rlog(0.001, kind === "pad" ? 1.5 : 0.05), d: rlog(0.15, 1.5), s: rnd(0, 0.5), r: rlog(0.2, 1.5), dest: e2dest,
+      amt: e2dest === "none" ? 0 : e2dest === "pos" ? rnd(-0.3, 0.3) : rnd(0.15, 0.6) };
+    R.lfo = R.lfo.map(() => {
+      if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0 };
+      const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);
+      const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5"]);
+      const amt = dest === "pitch" ? rnd(0.002, 0.008) : dest === "pos" ? rnd(0.05, 0.4) : dest === "cutoff" ? rnd(0.03, 0.2) : rnd(0.05, 0.4);
+      return { shape, rate: dest === "pitch" ? rnd(4, 6.5) : rlog(0.04, 3), dest, amt: chance(0.5) ? amt : -amt };
+    });
+    return R;
+  }
+  $("syn-random").addEventListener("click", () => {
+    const grainBefore = P.grain;
+    P = randomPatch(); build(); save(); sendParams();
+    presetSel.value = "";
     if (P.grain !== grainBefore) requestTables();
   });
 

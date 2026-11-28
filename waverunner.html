@@ -78,16 +78,19 @@ body.dragging .source{outline:2px dashed var(--accent);outline-offset:4px}
 .src-status{margin:0;color:var(--muted);font-size:.88rem}
 .src-status:empty{display:none}
 .synth{display:grid;gap:10px}
-.syn-top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
-.syn-top h2{font-family:var(--display);font-weight:400;font-size:1.45rem;margin:0}
-.syn-top .row{gap:8px 12px}
+.syn-head{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:8px 18px;align-items:center}
+.syn-head-main{display:grid;gap:6px;min-width:0}
+.syn-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.syn-title-row h2{font-family:var(--display);font-weight:400;font-size:1.45rem;margin:0;line-height:1.1}
+.syn-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
+.syn-actions select{padding:5px 8px;font-size:13.5px}
+#syn-random{padding:5px 12px;font-size:13.5px}
+.syn-sub-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
 .syn-building{font-size:12px;color:var(--muted);font-family:var(--mono)}
-.syn-global{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr);gap:16px;align-items:center}
-#syn-map{width:100%;height:auto;max-height:150px}
+#syn-map{width:100%;height:auto;max-height:128px}
 #syn-map .m-route{fill:none;stroke:var(--route);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 #syn-map .m-hi{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 #syn-map .m-dot{fill:var(--ink)}
-.syn-global-side{display:grid;gap:8px}
 #syn-global-knobs{display:flex;gap:6px 14px;align-items:flex-end;flex-wrap:wrap}
 #syn-readout{margin:0;font-size:.85rem;color:var(--ink-soft);max-width:64ch}
 .syn-oscs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -122,8 +125,8 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .syn-mods{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px}
 .syn-lfos{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fbody{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
-.fbody .knobs{display:grid;grid-template-columns:repeat(2,56px);gap:4px 4px}
-.fbody .knob{width:56px}
+.fbody .knobs{display:grid;grid-template-columns:repeat(3,58px);gap:4px 0}
+.fbody .knob{width:58px}
 .fgraph{width:100%;height:auto;max-height:132px;display:block;background:#080604;border:1px solid var(--line);border-radius:2px;cursor:crosshair;touch-action:none}
 .fgraph .fg-grid{stroke:var(--grid);stroke-width:1}
 .fgraph .fg-zero{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
@@ -164,8 +167,12 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .key.white.qw{background:#f3e3c7;box-shadow:inset 0 -3px 0 var(--accent)}
 .key.black.qw{box-shadow:inset 0 -3px 0 var(--accent)}
 .key.white:hover{background:#f6eadb}.key.black:hover{background:#2b1f16}
-.key.on.white{background:var(--accent)}.key.on.black{background:var(--accent)}
+.key.on.white{background:color-mix(in oklab,var(--accent) calc(35% + var(--v,1) * 65%),#e9dccb)}.key.on.black{background:color-mix(in oklab,var(--accent) calc(35% + var(--v,1) * 65%),#1b130d)}
 #syn-status{margin:0;font-size:.85rem;color:var(--ink-soft)}
+.syn-vel{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
+.vel-bar{width:46px;height:6px;background:var(--line);border-radius:1px;overflow:hidden;display:inline-block}
+.vel-bar i{display:block;height:100%;width:79%;background:var(--accent)}
+@media (max-width:600px){.syn-head{grid-template-columns:minmax(0,1fr)}#syn-map{max-height:110px}.syn-actions{margin-left:0}}
 #syn-status:empty{display:none}
 .syn-info{font-size:.85rem;color:var(--ink-soft);max-width:64ch}
 .syn-info summary{cursor:pointer;color:var(--muted);font-size:12px;width:max-content}
@@ -175,7 +182,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .explain-intro{margin:0;color:var(--ink-soft);max-width:60ch}
 @media (max-width:1100px){.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-card.filter{grid-column:1/-1}.syn-lfos{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-oscs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.syn-oscs{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:820px){.syn-global{grid-template-columns:minmax(0,1fr)}#syn-map{max-height:130px}.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.osc .knobs{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch}.syn-mods,.syn-lfos{grid-template-columns:minmax(0,1fr)}.fbody{grid-template-columns:minmax(0,1fr)}}
 .notes{color:var(--ink-soft);font-size:.92rem;display:grid;gap:8px;max-width:54ch}
 .notes p{margin:0}
@@ -220,24 +227,28 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   </section>
 
   <section class="panel synth" id="synth" aria-labelledby="syn-h">
-    <div class="syn-top">
-      <h2 id="syn-h">Waverunner</h2>
-      <div class="row">
-        <span class="syn-building" id="syn-building" hidden>Building tables&hellip;</span>
-        <label class="label" for="syn-preset">Preset</label>
-        <select id="syn-preset"><option value="" disabled>Choose&hellip;</option></select>
-      </div>
-    </div>
-    <div class="syn-global">
+    <div class="syn-head">
       <svg id="syn-map" viewBox="0 0 360 240" role="img" aria-label="Route map with the stretch at the current position highlighted"></svg>
-      <div class="syn-global-side">
+      <div class="syn-head-main">
+        <div class="syn-title-row">
+          <h2 id="syn-h">Waverunner</h2>
+          <span class="syn-building" id="syn-building" hidden>Building tables&hellip;</span>
+          <div class="syn-actions">
+            <label class="label" for="syn-preset">Preset</label>
+            <select id="syn-preset"><option value="" disabled>Choose&hellip;</option></select>
+            <button type="button" id="syn-random">Randomize</button>
+          </div>
+        </div>
         <div id="syn-global-knobs"></div>
-        <p id="syn-readout"></p>
-        <details class="syn-info">
-          <summary>What do these do?</summary>
-          <p><b>Position</b> picks the stretch of road the Bend, Heading and Hills oscillators are built from, and where in the cycle Longitude, Elevation and Latitude start. <b>Grain</b> is how long that stretch is, as a share of the run. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the road oscillators is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
-          <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance.</p>
-        </details>
+        <div class="syn-sub-row">
+          <p id="syn-readout"></p>
+          <details class="syn-info">
+            <summary>What do these do?</summary>
+            <p><b>Position</b> picks the stretch of road the Bend, Heading and Hills oscillators are built from, and where in the cycle Longitude, Elevation and Latitude start. <b>Grain</b> is how long that stretch is, as a share of the run. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the road oscillators is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
+            <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
+            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current run.</p>
+          </details>
+        </div>
       </div>
     </div>
     <div class="syn-oscs" id="syn-oscs"></div>
@@ -248,7 +259,8 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
         <span class="num" id="syn-oct" aria-live="polite"></span>
         <button type="button" id="syn-oct-up" aria-label="Octave up">+</button>
         <button type="button" id="syn-midi" aria-pressed="false">Connect MIDI</button>
-        <span class="cap">Keys A&ndash;; play, Z/X octave</span>
+        <span class="num syn-vel" id="syn-vel" aria-live="off"><span class="vel-bar" aria-hidden="true"><i id="syn-vel-bar"></i></span><span id="syn-vel-num">Vel 100</span></span>
+        <span class="cap">Keys A&ndash;; play, Z/X octave, C/V velocity</span>
       </div>
       <div class="keys-wrap"><div class="keys" id="syn-keys" role="group" aria-label="Piano, A0 to C8"></div></div>
       <p id="syn-status" aria-live="polite"></p>

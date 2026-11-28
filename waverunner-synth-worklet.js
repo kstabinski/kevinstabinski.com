@@ -126,6 +126,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         globalMod[P.dest] += P.amt * (k >= 0 ? this.waveValue(k, this.lfoPh[i]) : lfoValue(P.shape, this.lfoPh[i], this.lfoSH[i]));
       }
     });
+    // Velocity sensitivity: amp (0..1) and cutoff (0..1: the softest note is up to 4 octaves darker).
+    const velAmp = p.vel ? p.vel.amp : 0.75, velCut = p.vel ? p.vel.cut : 0;
     const analog = p.analog || 0, driftK = 1 - Math.exp(-blockSec / 0.35), retarget = blockSec / 0.6;
     const glideK = p.glide > 0 ? Math.exp(-blockSec / (p.glide / 4.6)) : 0;
 
@@ -205,7 +207,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       const F = p.filter;
       if (F.type !== "off") {
         // Analog: each voice's cutoff is off by up to a third of an octave at 100%.
-        const cutoff = Math.min(sampleRate * 0.45, Math.max(20, F.cutoff * Math.pow(2, (F.keytrack * (v.note - 60)) / 12 + mod.cutoff * 6 + analog * v.cutSlop / 3)));
+        const cutoff = Math.min(sampleRate * 0.45, Math.max(20, F.cutoff * Math.pow(2, (F.keytrack * (v.note - 60)) / 12 + mod.cutoff * 6 + analog * v.cutSlop / 3 + velCut * 4 * (v.vel - 1))));
         const res = Math.min(0.98, Math.max(0, F.res + mod.res));
         v.cut = cutoff; v.res = Math.min(1, res);
         const gg = Math.tan(Math.PI * cutoff / sampleRate), kk = 2 - 2 * res * 0.98;
@@ -228,7 +230,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       }
 
       // Amp envelope (per sample) and output.
-      const vol = Math.max(0, Math.min(2, 1 + mod.vol)) * (0.25 + 0.75 * v.vel);
+      // Velocity: at Vel 100% a soft note is near silent; at 0% every note is full volume.
+      const vol = Math.max(0, Math.min(2, 1 + mod.vol)) * (1 - velAmp + velAmp * v.vel);
       for (let i = 0; i < N; i++) {
         const e1 = envStep(v.e1, p.env1, v.gate, sampleRate) * vol;
         L[i] += bl[i] * e1; R[i] += br[i] * e1;

@@ -130,27 +130,10 @@ function previewOf(levels, frames) {
 }
 
 onmessage = ({ data }) => {
-  const { reqId, id, track, grain, type } = data;
+  const { reqId, id, track, grain } = data;
   try {
     if (cache.id !== id) {
       cache = { id, r: W.resample(track.lat, track.lng, track.alt), axes: routeTables(track), ing: null, grain: null };
-    }
-    if (type === "export") {
-      // Frames for a Serum/Vital file: ingredient frames brought to full level, or the single route cycle.
-      const k = data.osc;
-      if (cache.grain !== grain) { cache.ing = ingredientTables(cache.r, grain); cache.grain = grain; }
-      let frames;
-      if (k < 3) {
-        const { frames: fr, gain } = cache.ing[k];
-        frames = [];
-        for (let f = 0; f < FRAMES; f++) {
-          const out = new Float32Array(SIZE), g = data.normalize ? gain[f] : 1;
-          for (let i = 0; i < SIZE; i++) out[i] = Math.max(-1, Math.min(1, fr[f * SIZE + i] * g));
-          frames.push(out);
-        }
-      } else frames = [cache.axes[k - 3]];
-      postMessage({ reqId, type: "export", frames });
-      return;
     }
     if (cache.grain !== grain) { cache.ing = ingredientTables(cache.r, grain); cache.grain = grain; }
     const transfer = [], oscs = [], previews = [];
