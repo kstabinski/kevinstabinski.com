@@ -219,7 +219,8 @@ body.dragging .controls{outline:2px dashed var(--accent);outline-offset:4px}
 <script src="waverunner-core.js"></script>
 <script>
 (() => {
-  const NK = 20, NF = 256;
+  const NF = 256;
+  let NK = 20;
   const $ = (id) => document.getElementById(id);
   const pos = $("pos"), posOut = $("pos-out"), status = $("status");
   const NS = "http://www.w3.org/2000/svg";
@@ -414,6 +415,7 @@ body.dragging .controls{outline:2px dashed var(--accent);outline-offset:4px}
 
   function selectRun(id) {
     run = data.runs.find((r) => r.id === id) || data.runs[0];
+    NK = run.keys.length;  // keyframes come from the data, so the page follows make_explorer_data.py
     document.querySelectorAll("#runs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === run.id)));
     $("downloads").hidden = !run.full;
     drawAxes();
