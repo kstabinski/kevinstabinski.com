@@ -381,8 +381,13 @@
   // ---- drawing ------------------------------------------------------------------------
   let drawQueued = false;
   function scheduleDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
+  let lastView = "";
   function draw() {
     const pos = engine.node && voicesOn ? shownPos : P.pos;
+    // Tell the explainer below where the synth is reading the run.
+    const view = { pos, grain: P.grain }, key = pos.toFixed(4) + "/" + P.grain;
+    window.waverunnerSynthView = view;
+    if (key !== lastView) { lastView = key; window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: view })); }
     drawMap(pos);
     filterGraph();
     lfoViz.forEach((v) => { if (v && waveK(v.L.shape) >= 0) v.redraw(); });

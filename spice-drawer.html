@@ -2677,7 +2677,7 @@ function loadItem(it){
 
 /* Linked folder (Chrome/Edge, outside Claude): every sample added to the pack is also written
    straight into a folder on disk, e.g. one added to Ableton's browser under Places.
-   One folder serves all of Kev's Kitchen (same store as Chord Pantry and Waverunner); each tool
+   One folder serves all of Kev's Kitchen (same store as Chord Pantry); each tool
    writes into its own subfolder, so samples land in Spice Drawer / pack name / sound type. */
 const CAN_LINK = LOCAL && typeof window.showDirectoryPicker==='function';
 const SUB='Spice Drawer';
@@ -2715,7 +2715,7 @@ function folderUI(){
   const box=$('#folderBox'); if(!box) return;
   box.hidden=!CAN_LINK; if(!CAN_LINK) return;
   if(dirH){
-    box.innerHTML=`<div class="f-row"><span>Saving to</span><span class="f-name"></span></div><div class="f-row"><button type="button" class="linkbtn" id="fChange">Change folder</button><button type="button" class="linkbtn" id="fUnlink">Unlink</button></div><p class="f-help">Every sample you add lands in <b>${SUB} / pack name / sound type</b> inside this folder. It’s one folder for all of Kev’s Kitchen: Chord Pantry and Waverunner save into their own folders beside it. In Ableton, add the folder under Places (Add Folder…) and drag samples from the browser.</p>`;
+    box.innerHTML=`<div class="f-row"><span>Saving to</span><span class="f-name"></span></div><div class="f-row"><button type="button" class="linkbtn" id="fChange">Change folder</button><button type="button" class="linkbtn" id="fUnlink">Unlink</button></div><p class="f-help">Every sample you add lands in <b>${SUB} / pack name / sound type</b> inside this folder. It’s one folder for all of Kev’s Kitchen: Chord Pantry saves into its own folder beside it. In Ableton, add the folder under Places (Add Folder…) and drag samples from the browser.</p>`;
     box.querySelector('.f-name').textContent=dirH.name;
     box.querySelector('#fChange').onclick=linkDir; box.querySelector('#fUnlink').onclick=unlinkDir;
   } else {
