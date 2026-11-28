@@ -60,6 +60,21 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => this.onMessage(data);
   }
 
+  // An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position
+  // (brought to full level), Longitude/Elevation/Latitude as their whole-run cycle.
+  waveValue(k, ph) {
+    const tab = this.tables[k];
+    if (!tab) return 0;
+    const l = 3, sz = SIZE >> l, t = tab.levels[l];
+    const fp = Math.min(1, Math.max(0, this.pos)) * (tab.frames - 1);
+    const f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0, f1 = tab.frames > 1 ? f0 + 1 : f0;
+    const x = ph * sz, a = Math.floor(x) % sz, fr = x - Math.floor(x), c = (a + 1) % sz;
+    const s0 = t[f0 * sz + a] + fr * (t[f0 * sz + c] - t[f0 * sz + a]);
+    const s1 = t[f1 * sz + a] + fr * (t[f1 * sz + c] - t[f1 * sz + a]);
+    const g = k < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1;
+    return Math.max(-1, Math.min(1, (s0 + ff * (s1 - s0)) * g));
+  }
+
   onMessage(m) {
     if (m.type === "params") { this.p = m.p; if (this.pos == null) this.pos = m.p.pos; }
     else if (m.type === "tables") {
@@ -106,7 +121,10 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       const prev = this.lfoPh[i];
       this.lfoPh[i] = (prev + P.rate * blockSec) % 1;
       if (this.lfoPh[i] < prev) this.lfoSH[i] = Math.random() * 2 - 1;
-      if (P.dest !== "none" && P.amt) globalMod[P.dest] += P.amt * lfoValue(P.shape, this.lfoPh[i], this.lfoSH[i]);
+      if (P.dest !== "none" && P.amt) {
+        const k = P.shape.length === 2 && P.shape[0] === "w" ? +P.shape[1] : -1;
+        globalMod[P.dest] += P.amt * (k >= 0 ? this.waveValue(k, this.lfoPh[i]) : lfoValue(P.shape, this.lfoPh[i], this.lfoSH[i]));
+      }
     });
     const analog = p.analog || 0, driftK = 1 - Math.exp(-blockSec / 0.35), retarget = blockSec / 0.6;
     const glideK = p.glide > 0 ? Math.exp(-blockSec / (p.glide / 4.6)) : 0;

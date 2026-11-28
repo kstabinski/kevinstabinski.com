@@ -19,7 +19,8 @@
     { name: "Latitude", sub: "North–south, whole run", color: "--lat", file: "latitude" },
   ];
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
-  const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"]];
+  const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
+    ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"]];
   const FILTERS = [["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
 
   // ---- patch ---------------------------------------------------------------
@@ -355,7 +356,11 @@
       const head = document.createElement("div"); head.className = "picks";
       const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 120 44"); g.setAttribute("class", "lfog");
       g.setAttribute("role", "img"); g.setAttribute("aria-label", `LFO ${i + 1} shape`);
-      const redraw = () => { g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" cx="-10" cy="-10"/>`; g.classList.toggle("idle", L.dest === "none" || !L.amt); };
+      const redraw = () => {
+        g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" cx="-10" cy="-10"/>`;
+        g.classList.toggle("idle", L.dest === "none" || !L.amt);
+        g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : "";   // a run wave wears its oscillator's colour
+      };
       head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; redraw(); }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; redraw(); }));
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
       const body = document.createElement("div"); body.className = "lbody";
@@ -381,6 +386,7 @@
     const pos = engine.node && voicesOn ? shownPos : P.pos;
     drawMap(pos);
     filterGraph();
+    lfoViz.forEach((v) => { if (v && waveK(v.L.shape) >= 0) v.redraw(); });
     drawMod();
     const dpr = window.devicePixelRatio || 1;
     for (const { cv, k } of scopes) {
@@ -439,12 +445,24 @@
   }
   // One cycle of each LFO shape. Random shows a fixed set of steps as a stand-in.
   const SH_STEPS = [0.6, -0.3, 0.9, -0.8, 0.1, -0.5, 0.4, -0.1];
-  const lfoAt = (shape, ph, sh) => shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
+  const waveK = (shape) => (shape && shape.length === 2 && shape[0] === "w" ? +shape[1] : -1);
+  // An oscillator's wave at the current position, as drawn in its display (128 points per cycle).
+  function waveAt(k, ph) {
+    if (!previews) return 0;
+    const pv = previews[k], n = 128, pos = engine.node && voicesOn ? shownPos : P.pos;
+    const x = ph * n, a = Math.floor(x) % n, fr = x - Math.floor(x), c = (a + 1) % n;
+    let f0 = 0, t = 0, g = 1;
+    if (pv.frames > 1) { const fp = pos * (pv.frames - 1); f0 = Math.min(Math.floor(fp), pv.frames - 2); t = fp - f0; g = pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]); }
+    const f1 = pv.frames > 1 ? f0 + 1 : f0, w = pv.wave;
+    const s0 = w[f0 * n + a] + fr * (w[f0 * n + c] - w[f0 * n + a]), s1 = w[f1 * n + a] + fr * (w[f1 * n + c] - w[f1 * n + a]);
+    return Math.max(-1, Math.min(1, (s0 + t * (s1 - s0)) * g));
+  }
+  const lfoAt = (shape, ph, sh) => waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
     : shape === "sh" ? (sh ?? SH_STEPS[Math.min(7, Math.floor(ph * 8))]) : Math.sin(2 * Math.PI * ph);
   const LX = (ph) => 4 + ph * 112, LY = (v) => 22 - v * 17;
   function lfoShape(shape) {
     let d = "";
-    const n = shape === "square" || shape === "sh" ? 0 : 64;
+    const n = shape === "square" || shape === "sh" ? 0 : waveK(shape) >= 0 ? 128 : 64;
     if (shape === "square") d = `M4 ${LY(1)}L${LX(0.5)} ${LY(1)}L${LX(0.5)} ${LY(-1)}L${LX(1)} ${LY(-1)}`;
     else if (shape === "sh") SH_STEPS.forEach((v, i) => { d += `${i ? "L" : "M"}${LX(i / 8).toFixed(1)} ${LY(v).toFixed(1)}L${LX((i + 1) / 8).toFixed(1)} ${LY(v).toFixed(1)}`; });
     else for (let i = 0; i <= n; i++) { const ph = i / n; d += `${i ? "L" : "M"}${LX(ph).toFixed(1)} ${LY(lfoAt(shape, ph)).toFixed(1)}`; }
