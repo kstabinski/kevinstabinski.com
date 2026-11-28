@@ -59,35 +59,35 @@
 
     // Analog-style patches: detuned, drifting oscillators into a driven low-pass, the way
     // a poly or mono synth from the 70s and 80s is set up. The run still sets the waves.
-    "Analog \u00b7 Warm Poly Pad": merge(INIT, { pos: 0.3, grain: 0.1, analog: 0.65,
+    "Warm Poly Pad": merge(INIT, { pos: 0.3, grain: 0.1, analog: 0.65,
       osc: [{ level: 0.7, uni: 4, detune: 0.22, spread: 0.85 }, { level: 0.28, uni: 2, detune: 0.12, spread: 0.6 }, {}, {}, {}, {}],
       filter: { type: "lp24", cutoff: 1600, res: 0.18, drive: 0.25, keytrack: 0.35 },
       env1: { a: 0.7, d: 1.4, s: 0.85, r: 1.8 }, env2: { a: 1.2, d: 2, s: 0.6, r: 2, dest: "cutoff", amt: 0.18 },
       lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}] }),
-    "Analog \u00b7 Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
+    "Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
       osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2, norm: true }, {}, {}, {}],
       filter: { type: "lp24", cutoff: 260, res: 0.5, drive: 0.65, keytrack: 0.45 },
       env1: { a: 0.003, d: 0.45, s: 0.65, r: 0.12 }, env2: { a: 0.002, d: 0.32, s: 0.08, r: 0.2, dest: "cutoff", amt: 0.55 } }),
-    "Analog \u00b7 Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
+    "Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
       osc: [{ level: 0.45, uni: 2, detune: 0.1 }, { level: 0.75, uni: 3, detune: 0.16, spread: 0.6 }, {}, {}, {}, {}],
       filter: { type: "lp12", cutoff: 520, res: 0.12, drive: 0.35, keytrack: 0.4 },
       env1: { a: 0.06, d: 0.6, s: 0.8, r: 0.35 }, env2: { a: 0.09, d: 0.55, s: 0.35, r: 0.4, dest: "cutoff", amt: 0.5 },
       lfo: [{}, { shape: "sine", rate: 5.4, dest: "pitch", amt: 0.006 }, {}, {}] }),
-    "Analog \u00b7 Poly Pluck": merge(INIT, { pos: 0.5, grain: 0.03, analog: 0.4,
+    "Poly Pluck": merge(INIT, { pos: 0.5, grain: 0.03, analog: 0.4,
       osc: [{ level: 0.55, uni: 2, detune: 0.07 }, { level: 0.7 }, {}, {}, {}, {}],
       filter: { type: "lp24", cutoff: 420, res: 0.32, drive: 0.2, keytrack: 0.5 },
       env1: { a: 0.002, d: 0.5, s: 0, r: 0.45 }, env2: { a: 0.001, d: 0.24, s: 0, r: 0.3, dest: "cutoff", amt: 0.62 } }),
-    "Analog \u00b7 Glide Lead": merge(INIT, { pos: 0.7, grain: 0.04, analog: 0.5, glide: 0.09,
+    "Glide Lead": merge(INIT, { pos: 0.7, grain: 0.04, analog: 0.5, glide: 0.09,
       osc: [{ on: false }, { level: 0.8, uni: 2, detune: 0.06 }, {}, {}, {}, { on: true, oct: 1, level: 0.18 }],
       filter: { type: "lp24", cutoff: 1300, res: 0.38, drive: 0.45, keytrack: 0.5 },
       env1: { a: 0.01, d: 0.3, s: 0.85, r: 0.25 }, env2: { a: 0.005, d: 0.4, s: 0.3, r: 0.3, dest: "cutoff", amt: 0.3 },
       lfo: [{}, { shape: "sine", rate: 5.2, dest: "pitch", amt: 0.007 }, {}, {}] }),
-    "Analog \u00b7 Tape Keys": merge(INIT, { pos: 0.25, grain: 0.12, analog: 0.75,
+    "Tape Keys": merge(INIT, { pos: 0.25, grain: 0.12, analog: 0.75,
       osc: [{ level: 0.75 }, { on: false }, {}, {}, { on: true, oct: 1, level: 0.15 }, {}],
       filter: { type: "lp12", cutoff: 2100, res: 0.08, drive: 0.3, keytrack: 0.3 },
       env1: { a: 0.004, d: 1.6, s: 0.25, r: 0.7 }, env2: { dest: "none", amt: 0 },
       lfo: [{}, { shape: "sine", rate: 0.6, dest: "pitch", amt: 0.004 }, { shape: "sine", rate: 4.5, dest: "vol", amt: 0.05 }, {}] }),
-    "Analog \u00b7 String Machine": merge(INIT, { pos: 0.15, grain: 0.2, analog: 0.6,
+    "String Machine": merge(INIT, { pos: 0.15, grain: 0.2, analog: 0.6,
       osc: [{ level: 0.65, uni: 6, detune: 0.3, spread: 1 }, { on: false }, {}, {}, {}, {}],
       filter: { type: "lp12", cutoff: 3200, res: 0.05, drive: 0.15, keytrack: 0.3 },
       env1: { a: 0.45, d: 1, s: 0.9, r: 1.4 }, env2: { dest: "none", amt: 0 },
@@ -242,7 +242,7 @@
   const signed = (x) => (x > 0 ? "+" : "") + x;
   const amtFmt = (dest) => (x) => {
     if (dest() === "pitch") { const st = x * 12; return (st > 0 ? "+" : st < 0 ? "\u2212" : "") + (Math.abs(st) < 1 ? Math.round(Math.abs(st) * 100) + "\u00a2" : Math.abs(st).toFixed(1) + " st"); }
-    if (dest() === "cutoff") { const oc = x * 6; return (oc > 0 ? "+" : oc < 0 ? "\u2212" : "") + Math.abs(oc).toFixed(Math.abs(oc) < 1 ? 2 : 1) + " oct"; }
+    if (dest() === "cutoff") { const oc = x * 6; if (Math.abs(oc) < 0.005) return "0 oct"; return (oc > 0 ? "+" : "\u2212") + Math.abs(oc).toFixed(Math.abs(oc) < 1 ? 2 : 1) + " oct"; }
     return spct(x);
   };
   const panFmt = (x) => (Math.abs(x) < 0.005 ? "C" : (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100));
@@ -253,8 +253,10 @@
 
   const card = (cls, title, extra) => {
     const c = document.createElement("section"); c.className = "syn-card " + cls;
-    const h = document.createElement("h3"); h.textContent = title; c.appendChild(h);
-    if (extra) c.appendChild(extra);
+    const head = document.createElement("div"); head.className = "card-head";
+    const h = document.createElement("h3"); h.textContent = title; head.appendChild(h);
+    if (extra) head.appendChild(extra);
+    c.appendChild(head);
     const k = document.createElement("div"); k.className = "knobs"; c.appendChild(k);
     return [c, k];
   };
@@ -285,7 +287,17 @@
       const dl = document.createElement("button"); dl.type = "button"; dl.className = "mini"; dl.textContent = ".wav";
       dl.title = `Download ${O.name} as a wavetable for Serum or Vital`; dl.setAttribute("aria-label", dl.title);
       dl.addEventListener("click", () => exportOsc(k));
-      head.append(pow, sub, dl);
+      head.append(pow, sub);
+      if (k < 3) {
+        const nb = document.createElement("button"); nb.type = "button"; nb.className = "mini norm"; nb.textContent = "Norm";
+        nb.title = "Normalize: every frame at full level. Off: quiet on straight, flat road, loud on twisty or hilly road.";
+        nb.setAttribute("aria-label", "Normalize " + O.name + ": every frame at full level");
+        nb.setAttribute("aria-pressed", String(o.norm));
+        nb.addEventListener("click", () => { o.norm = !o.norm; nb.setAttribute("aria-pressed", String(o.norm)); changed(); });
+        head.appendChild(nb);
+      }
+      head.appendChild(dl);
+      sub.title = O.sub;
       const cv = document.createElement("canvas"); cv.className = "scope"; cv.setAttribute("role", "img");
       cv.setAttribute("aria-label", `${O.name} wave at the current position`);
       scopes.push({ cv, k });
@@ -297,18 +309,11 @@
         b("Oct", "oct", { min: -3, max: 3, step: 1, fmt: signed, bipolar: true }),
         b("Semi", "semi", { min: -12, max: 12, step: 1, fmt: signed, bipolar: true }),
         b("Fine", "fine", { min: -100, max: 100, step: 1, fmt: (x) => signed(x) + "¢", bipolar: true }),
-        b("Unison", "uni", { min: 1, max: 8, step: 1, fmt: String, def: 1 }),
+        b("Uni", "uni", { min: 1, max: 8, step: 1, fmt: String, def: 1 }),
         b("Detune", "detune", { min: 0, max: 1, fmt: pct }),
-        b("Spread", "spread", { min: 0, max: 1, fmt: pct }),
+        b("Width", "spread", { min: 0, max: 1, fmt: pct }),
       );
       c.append(head, cv, kn);
-      if (k < 3) {
-        const lab = document.createElement("label"); lab.className = "norm";
-        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o.norm;
-        cb.addEventListener("change", () => { o.norm = cb.checked; changed(); });
-        lab.append(cb, " Normalize: every frame at full level");
-        c.appendChild(lab);
-      }
       oscBox.appendChild(c);
     });
 
@@ -316,7 +321,8 @@
     const graph = document.createElementNS(NS, "svg");
     graph.setAttribute("viewBox", `0 0 ${FG.W} ${FG.H}`); graph.setAttribute("class", "fgraph");
     graph.setAttribute("role", "img"); graph.setAttribute("aria-label", "Filter response: drag left and right for cutoff, up and down for resonance");
-    fc.insertBefore(graph, fk);
+    const fbody = document.createElement("div"); fbody.className = "fbody";
+    fc.insertBefore(fbody, fk); fbody.append(graph, fk);
     filterGraph.svg = graph;
     let fdrag = null;
     const fromEvent = (e) => { const r = graph.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
@@ -360,7 +366,9 @@
       );
       return c;
     };
-    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), ...P.lfo.map((_, i) => lfoCard(i)));
+    const lfoBox = document.createElement("div"); lfoBox.className = "syn-lfos";
+    lfoBox.append(...P.lfo.map((_, i) => lfoCard(i)));
+    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), lfoBox);
     scheduleDraw();
   }
 
@@ -404,7 +412,7 @@
   }
 
   // ---- filter response (the engine's state-variable filter, evaluated exactly) ---------------
-  const FG = { W: 320, H: 120, top: 8, bot: 16, lo: 20, hi: 20000, dbTop: 24, dbBot: -36, sr: 48000 };
+  const FG = { W: 400, H: 120, top: 8, bot: 16, lo: 20, hi: 20000, dbTop: 24, dbBot: -36, sr: 48000 };
   const fx = (f) => (Math.log(f / FG.lo) / Math.log(FG.hi / FG.lo)) * FG.W;
   const fy = (db) => FG.top + ((FG.dbTop - Math.max(FG.dbBot, Math.min(FG.dbTop, db))) / (FG.dbTop - FG.dbBot)) * (FG.H - FG.top - FG.bot);
   function responseDb(type, cutoff, res, f) {
