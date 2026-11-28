@@ -142,7 +142,7 @@ body.dragging .controls{outline:2px dashed var(--accent);outline-offset:4px}
     <section class="panel" aria-labelledby="map-h">
       <h2 id="map-h">Where in the race</h2>
       <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the current stretches highlighted"></svg>
-      <p class="cap">Dots mark where each of the 32 stretches starts. The highlighted stretches are the two keyframes this frame is blended from; the stronger one counts more. Dashed: the straight line the nearest stretch is measured against.</p>
+      <p class="cap">Dots mark where each of the 20 stretches starts. The highlighted stretches are the two keyframes this frame is blended from; the stronger one counts more. Dashed: the straight line the nearest stretch is measured against.</p>
     </section>
     <section class="panel" aria-labelledby="wave-h">
       <h2 id="wave-h">The frame at this position</h2>
@@ -191,7 +191,7 @@ body.dragging .controls{outline:2px dashed var(--accent);outline-offset:4px}
   </section>
 
   <section class="notes" aria-label="How it works">
-    <p>Each run is cut into 32 overlapping stretches of road. A keyframe mixes three ingredients from its stretch: how far the road bends from a straight line, how your direction changes compared with a steady turn (every corner adds brightness), and how the hills rise and fall compared with a steady slope. Between each pair of keyframes, about 8 frames blend gradually from one to the next, so sweeping the wavetable position stays smooth.</p>
+    <p>Each run is cut into 20 stretches of road, end to end, each 5% of the distance. A keyframe mixes three ingredients from its stretch: how far the road bends from a straight line, how your direction changes compared with a steady turn (every corner adds brightness), and how the hills rise and fall compared with a steady slope. Between each pair of keyframes, about 13 frames blend gradually from one to the next, so sweeping the wavetable position stays smooth.</p>
     <p>Some keyframes are stored upside down so they match their neighbour. A held note sounds the same either way. The sound here plays a 512-sample version of each frame, so it previews the tone rather than matching a synth exactly.</p>
     <p>To use your own run, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere. The downloads are full 256-frame, 2048-sample wavetables that load in Serum and Vital.</p>
     <p>In Chrome or Edge you can link a folder instead of downloading. It&rsquo;s the same folder Spice Drawer and Chord Pantry use, and each tool saves into its own subfolder, so your wavetables land in <b>Waverunner</b> next to your samples and MIDI. Once it&rsquo;s linked, every GPX you add saves both wavetables there straight away.</p>
@@ -219,7 +219,7 @@ body.dragging .controls{outline:2px dashed var(--accent);outline-offset:4px}
 <script src="waverunner-core.js"></script>
 <script>
 (() => {
-  const NK = 32, NF = 256;
+  const NK = 20, NF = 256;
   const $ = (id) => document.getElementById(id);
   const pos = $("pos"), posOut = $("pos-out"), status = $("status");
   const NS = "http://www.w3.org/2000/svg";
