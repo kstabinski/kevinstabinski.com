@@ -242,15 +242,21 @@
     const kid = (node, name) => { const c = node.getElementsByTagNameNS("*", name)[0]; return c ? c.textContent.trim() : ""; };
     let pts = doc.getElementsByTagNameNS("*", "trkpt");
     if (!pts.length) pts = doc.getElementsByTagNameNS("*", "rtept");
-    const lat = [], lng = [], alt = [];
-    let hasEle = false, firstTime = "";
+    const lat = [], lng = [], alt = [], secs = [], hr = [], cad = [];
+    let hasEle = false, firstTime = "", t0 = NaN;
     for (const p of pts) {
       const la = parseFloat(p.getAttribute("lat")), lo = parseFloat(p.getAttribute("lon"));
       if (!isFinite(la) || !isFinite(lo)) continue;
       const e = parseFloat(kid(p, "ele"));
       lat.push(la); lng.push(lo);
       if (isFinite(e)) { alt.push(e); hasEle = true; } else alt.push(NaN);
-      if (!firstTime) firstTime = kid(p, "time");
+      // Time, and heart rate / cadence from watch extensions (Garmin's TrackPointExtension and similar).
+      const ts = kid(p, "time"), ms = ts ? Date.parse(ts) : NaN;
+      if (!firstTime && ts) firstTime = ts;
+      if (isFinite(ms) && !isFinite(t0)) t0 = ms;
+      secs.push(isFinite(ms) ? (ms - t0) / 1000 : NaN);
+      hr.push(parseFloat(kid(p, "hr")));
+      cad.push(parseFloat(kid(p, "cad")));
     }
     if (lat.length < 2) throw new Error("No track points found in this GPX file.");
     // Fill gaps in elevation from the nearest earlier reading (or 0 if the file has none).
@@ -261,7 +267,10 @@
     const trk = doc.getElementsByTagNameNS("*", "trk")[0];
     const meta = doc.getElementsByTagNameNS("*", "metadata")[0];
     const name = (trk && kid(trk, "name")) || (meta && kid(meta, "name")) || "";
-    return { lat, lng, alt, hasEle, name, time: firstTime || (meta ? kid(meta, "time") : "") };
+    const all = (a) => a.filter(isFinite).length > a.length * 0.5;   // only keep a stream that's mostly there
+    const fill = (a) => { let last = a.find(isFinite); return a.map((v) => (isFinite(v) ? (last = v) : last)); };
+    return { lat, lng, alt, hasEle, name, time: firstTime || (meta ? kid(meta, "time") : ""),
+      secs: all(secs) ? fill(secs) : null, hr: all(hr) ? fill(hr) : null, cad: all(cad) ? fill(cad) : null };
   }
 
   // Mono 32-bit float WAV with Serum's 'clm ' chunk (Vital reads the same file).
@@ -292,11 +301,47 @@
   // tenths of a metre, each stored as the change from the previous point (lossless).
   function decodeTrack(t) {
     const run = (d, scale) => { const out = new Array(d.length); let v = 0; for (let i = 0; i < d.length; i++) { v += d[i]; out[i] = v / scale; } return out; };
-    return { lat: run(t.lat, 1e6), lng: run(t.lng, 1e6), alt: run(t.alt, 10), hasEle: t.hasEle !== false };
+    return { lat: run(t.lat, 1e6), lng: run(t.lng, 1e6), alt: run(t.alt, 10), hasEle: t.hasEle !== false,
+      secs: t.time ? run(t.time, 1) : null, hr: t.hr ? run(t.hr, 1) : null, cad: t.cad ? run(t.cad, 1) : null };
+  }
+
+  // The run as it happened, indexed by distance (0..1 along the route, n samples):
+  //   time:  fraction of the race's moving time spent reaching each point (for Run the race)
+  //   hr, cad, pace: heart rate, cadence and speed at each point, scaled 0..1 across this run
+  //                  (pace is speed, so faster = higher); null when the run doesn't have it.
+  function bodyCurves(track, n = 512) {
+    const { x, y } = toMetres(track.lat, track.lng);
+    const D = [0];
+    for (let i = 1; i < x.length; i++) D.push(D[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]));
+    const total = D[D.length - 1] || 1, grid = linspace(0, total, n);
+    // Distance must strictly increase for interpolation: drop points where the runner stood still.
+    const keep = [0];
+    for (let i = 1; i < D.length; i++) if (D[i] > D[keep[keep.length - 1]]) keep.push(i);
+    const at = (arr) => interp(grid, keep.map((i) => D[i]), keep.map((i) => arr[i]));
+    const smooth = (v, w) => { const out = new Float64Array(v.length); for (let i = 0; i < v.length; i++) { let s = 0, c = 0; for (let j = Math.max(0, i - w); j <= Math.min(v.length - 1, i + w); j++) { s += v[j]; c++; } out[i] = s / c; } return out; };
+    const scale = (v) => { let lo = Infinity, hi = -Infinity; for (const a of v) { if (a < lo) lo = a; if (a > hi) hi = a; } const sp = hi - lo || 1; return Array.from(v, (a) => (a - lo) / sp); };
+    const out = { n, time: null, hr: null, cad: null, pace: null, totalSecs: 0 };
+    if (track.secs) {
+      // Moving time: gaps over 10 s with almost no distance (stops, pauses) don't count.
+      const mv = [0];
+      for (let i = 1; i < track.secs.length; i++) {
+        const dt = track.secs[i] - track.secs[i - 1], dd = D[i] - D[i - 1];
+        mv.push(mv[i - 1] + (dt > 10 && dd < dt * 0.5 ? 0 : Math.max(0, dt)));
+      }
+      const tm = at(mv), end = tm[n - 1] || 1;
+      out.totalSecs = end;
+      out.time = Array.from(tm, (v) => v / end);
+      const speed = new Float64Array(n), win = Math.max(2, Math.round(n / 80));
+      for (let i = 0; i < n; i++) { const a = Math.max(0, i - win), b = Math.min(n - 1, i + win); speed[i] = (grid[b] - grid[a]) / Math.max(1e-6, tm[b] - tm[a]); }
+      out.pace = scale(smooth(speed, win));
+    }
+    if (track.hr) out.hr = scale(smooth(at(track.hr), Math.max(1, Math.round(n / 120))));
+    if (track.cad) out.cad = scale(smooth(at(track.cad), Math.max(1, Math.round(n / 120))));
+    return out;
   }
 
   const api = { FRAME, NUM_KEYS, NUM_FRAMES, WINDOW, parseGPX, buildRun, blendKeys, morphFrames, wavetableWav, wavTransform,
-    decodeTrack, resample, detrend, sideOf, interp, linspace, maxAbs };
+    decodeTrack, bodyCurves, resample, detrend, sideOf, interp, linspace, maxAbs };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WaverunnerCore = api;
 })(typeof self !== "undefined" ? self : this);

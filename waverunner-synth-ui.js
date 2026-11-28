@@ -21,13 +21,25 @@
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"]];
-  const FILTERS = [["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
+  const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
+  const DIVS = ["4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"];
+  const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
+  const BARS = [1, 2, 4, 8, 12, 16, 24, 32, 48, 64, 96, 128];
+  const BODY = [{ key: "hr", name: "Heart rate", none: "No heart rate in this run" }, { key: "cad", name: "Cadence", none: "No cadence in this run" },
+    { key: "pace", name: "Pace", none: "No timing in this run" }];
+  // Phones and small laptops: fewer voices, so heavy patches don't crackle.
+  const LOW_POWER = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 
   // ---- patch ---------------------------------------------------------------
   const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, ...x });
-  const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt });
+  const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt, sync: false, div: "1/4", retrig: false });
   const INIT = {
-    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, vel: { amp: 0.75, cut: 0 },
+    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
+    sub: { level: 0, oct: -1 }, noise: { level: 0, color: 0.5 },
+    body: { hr: { dest: "none", amt: 0 }, cad: { dest: "none", amt: 0 }, pace: { dest: "none", amt: 0 } },
+    race: { bars: 32, loop: false },
+    fx: { chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
+      reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25 } },
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
     env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
@@ -44,19 +56,23 @@
     "Long Run Pad": merge(INIT, { pos: 0.2, grain: 0.08,
       osc: [{ uni: 5, detune: 0.3, spread: 0.9, level: 0.7 }, { uni: 3, detune: 0.2, level: 0.35 }, {}, {}, {}, { on: true, oct: -1, level: 0.3 }],
       filter: { type: "lp24", cutoff: 1500, res: 0.15 }, env1: { a: 0.9, d: 1.2, s: 0.8, r: 2.5 },
-      env2: { dest: "none", amt: 0 }, lfo: [{ shape: "tri", rate: 0.06, dest: "pos", amt: 0.3 }, { shape: "sine", rate: 0.3, dest: "pan", amt: 0.2 }] }),
+      env2: { dest: "none", amt: 0 }, lfo: [{ shape: "tri", rate: 0.06, dest: "pos", amt: 0.3 }, { shape: "sine", rate: 0.3, dest: "pan", amt: 0.2 }],
+      fx: { chorus: { on: true, mix: 0.35 }, reverb: { on: true, size: 0.8, mix: 0.35 } } }),
     "Corner Pluck": merge(INIT, { pos: 0.55, grain: 0.03,
       osc: [{ level: 0.5 }, { level: 0.9, uni: 2, detune: 0.08 }, {}, {}, {}, {}],
       filter: { type: "lp24", cutoff: 350, res: 0.25, keytrack: 0.5 }, env1: { a: 0.002, d: 0.6, s: 0, r: 0.35 },
-      env2: { a: 0.001, d: 0.3, s: 0, r: 0.3, dest: "cutoff", amt: 0.6 }, lfo: [{ amt: 0 }, { amt: 0 }] }),
+      env2: { a: 0.001, d: 0.3, s: 0, r: 0.3, dest: "cutoff", amt: 0.6 }, lfo: [{ amt: 0 }, { amt: 0 }],
+      fx: { delay: { on: true, div: "1/8D", fb: 0.3, mix: 0.2 }, reverb: { on: true, size: 0.5, mix: 0.18 } } }),
     "Hill Bass": merge(INIT, { pos: 0.4, grain: 0.06,
       osc: [{ on: false }, { on: false }, { on: true, level: 0.9, oct: -1 }, {}, { on: true, oct: -2, level: 0.5 }, {}],
       filter: { type: "lp12", cutoff: 700, res: 0.3, drive: 0.4, keytrack: 0.2 }, env1: { a: 0.004, d: 0.35, s: 0.7, r: 0.2 },
-      env2: { a: 0.002, d: 0.25, s: 0.1, r: 0.2, dest: "cutoff", amt: 0.3 }, lfo: [{ amt: 0 }, { shape: "sine", rate: 0.4, dest: "cutoff", amt: 0.08 }] }),
+      env2: { a: 0.002, d: 0.25, s: 0.1, r: 0.2, dest: "cutoff", amt: 0.3 }, lfo: [{ amt: 0 }, { shape: "sine", rate: 0.4, dest: "cutoff", amt: 0.08 }],
+      sub: { level: 0.35, oct: -1 } }),
     "Map Drone": merge(INIT, { pos: 0, grain: 0.05,
       osc: [{ on: false }, { on: false }, {}, { on: true, level: 0.6, uni: 4, detune: 0.35 }, { on: true, level: 0.45, oct: -1 }, { on: true, level: 0.6, uni: 4, detune: 0.35, spread: 0.9 }],
       filter: { type: "lp12", cutoff: 3000, res: 0.1 }, env1: { a: 1.5, d: 1, s: 1, r: 3 }, env2: { dest: "none", amt: 0 },
-      lfo: [{ shape: "saw", rate: 0.03, dest: "pos", amt: 1 }, { amt: 0 }] }),
+      lfo: [{ shape: "saw", rate: 0.03, dest: "pos", amt: 1 }, { amt: 0 }],
+      fx: { delay: { on: true, div: "1/4D", fb: 0.45, mix: 0.2 }, reverb: { on: true, size: 0.9, damp: 0.5, mix: 0.4 } } }),
 
     // Analog-style patches: detuned, drifting oscillators into a driven low-pass, the way
     // a poly or mono synth from the 70s and 80s is set up. The run still sets the waves.
@@ -64,44 +80,74 @@
       osc: [{ level: 0.7, uni: 4, detune: 0.22, spread: 0.85 }, { level: 0.28, uni: 2, detune: 0.12, spread: 0.6 }, {}, {}, {}, {}],
       filter: { type: "lp24", cutoff: 1600, res: 0.18, drive: 0.25, keytrack: 0.35 },
       env1: { a: 0.7, d: 1.4, s: 0.85, r: 1.8 }, env2: { a: 1.2, d: 2, s: 0.6, r: 2, dest: "cutoff", amt: 0.18 },
-      lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}] }),
+      lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}],
+      fx: { chorus: { on: true, rate: 0.5, depth: 0.6, mix: 0.55 }, reverb: { on: true, size: 0.65, mix: 0.25 } } }),
     "Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
       osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2 }, {}, {}, {}],
-      filter: { type: "lp24", cutoff: 260, res: 0.5, drive: 0.65, keytrack: 0.45 },
+      filter: { type: "ladder", cutoff: 240, res: 0.55, drive: 0.6, keytrack: 0.45 }, voices: "legato",
       env1: { a: 0.003, d: 0.45, s: 0.65, r: 0.12 }, env2: { a: 0.002, d: 0.32, s: 0.08, r: 0.2, dest: "cutoff", amt: 0.55 } }),
     "Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
       osc: [{ level: 0.45, uni: 2, detune: 0.1 }, { level: 0.75, uni: 3, detune: 0.16, spread: 0.6 }, {}, {}, {}, {}],
       filter: { type: "lp12", cutoff: 520, res: 0.12, drive: 0.35, keytrack: 0.4 },
       env1: { a: 0.06, d: 0.6, s: 0.8, r: 0.35 }, env2: { a: 0.09, d: 0.55, s: 0.35, r: 0.4, dest: "cutoff", amt: 0.5 },
-      lfo: [{}, { shape: "sine", rate: 5.4, dest: "pitch", amt: 0.006 }, {}, {}] }),
+      lfo: [{}, { shape: "sine", rate: 5.4, dest: "pitch", amt: 0.006 }, {}, {}],
+      fx: { reverb: { on: true, size: 0.55, mix: 0.2 } } }),
     "Poly Pluck": merge(INIT, { pos: 0.5, grain: 0.03, analog: 0.4,
       osc: [{ level: 0.55, uni: 2, detune: 0.07 }, { level: 0.7 }, {}, {}, {}, {}],
       filter: { type: "lp24", cutoff: 420, res: 0.32, drive: 0.2, keytrack: 0.5 },
-      env1: { a: 0.002, d: 0.5, s: 0, r: 0.45 }, env2: { a: 0.001, d: 0.24, s: 0, r: 0.3, dest: "cutoff", amt: 0.62 } }),
+      env1: { a: 0.002, d: 0.5, s: 0, r: 0.45 }, env2: { a: 0.001, d: 0.24, s: 0, r: 0.3, dest: "cutoff", amt: 0.62 },
+      fx: { chorus: { on: true, mix: 0.3 }, delay: { on: true, div: "1/8D", fb: 0.32, mix: 0.18 } } }),
     "Glide Lead": merge(INIT, { pos: 0.7, grain: 0.04, analog: 0.5, glide: 0.09,
       osc: [{ on: false }, { level: 0.8, uni: 2, detune: 0.06 }, {}, {}, {}, { on: true, oct: 1, level: 0.18 }],
       filter: { type: "lp24", cutoff: 1300, res: 0.38, drive: 0.45, keytrack: 0.5 },
       env1: { a: 0.01, d: 0.3, s: 0.85, r: 0.25 }, env2: { a: 0.005, d: 0.4, s: 0.3, r: 0.3, dest: "cutoff", amt: 0.3 },
-      lfo: [{}, { shape: "sine", rate: 5.2, dest: "pitch", amt: 0.007 }, {}, {}] }),
+      lfo: [{}, { shape: "sine", rate: 5.2, dest: "pitch", amt: 0.007, retrig: true }, {}, {}], voices: "legato",
+      fx: { delay: { on: true, div: "1/4", fb: 0.35, mix: 0.18 }, reverb: { on: true, size: 0.5, mix: 0.15 } } }),
     "Tape Keys": merge(INIT, { pos: 0.25, grain: 0.12, analog: 0.75,
       osc: [{ level: 0.75 }, { on: false }, {}, {}, { on: true, oct: 1, level: 0.15 }, {}],
       filter: { type: "lp12", cutoff: 2100, res: 0.08, drive: 0.3, keytrack: 0.3 },
       env1: { a: 0.004, d: 1.6, s: 0.25, r: 0.7 }, env2: { dest: "none", amt: 0 },
-      lfo: [{}, { shape: "sine", rate: 0.6, dest: "pitch", amt: 0.004 }, { shape: "sine", rate: 4.5, dest: "vol", amt: 0.05 }, {}] }),
+      lfo: [{}, { shape: "sine", rate: 0.6, dest: "pitch", amt: 0.004 }, { shape: "sine", rate: 4.5, dest: "vol", amt: 0.05 }, {}],
+      noise: { level: 0.04, color: 0.25 }, fx: { chorus: { on: true, rate: 0.35, depth: 0.4, mix: 0.3 }, reverb: { on: true, size: 0.4, mix: 0.15 } } }),
     "String Machine": merge(INIT, { pos: 0.15, grain: 0.2, analog: 0.6,
       osc: [{ level: 0.65, uni: 6, detune: 0.3, spread: 1 }, { on: false }, {}, {}, {}, {}],
       filter: { type: "lp12", cutoff: 3200, res: 0.05, drive: 0.15, keytrack: 0.3 },
       env1: { a: 0.45, d: 1, s: 0.9, r: 1.4 }, env2: { dest: "none", amt: 0 },
-      lfo: [{ shape: "tri", rate: 0.05, dest: "pos", amt: 0.1 }, { shape: "tri", rate: 0.8, dest: "pitch", amt: 0.003 }, {}, {}] }),
+      lfo: [{ shape: "tri", rate: 0.05, dest: "pos", amt: 0.1 }, { shape: "tri", rate: 0.8, dest: "pitch", amt: 0.003 }, {}, {}],
+      fx: { chorus: { on: true, rate: 0.8, depth: 0.7, mix: 0.6 }, reverb: { on: true, size: 0.75, mix: 0.3 } } }),
   };
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? merge(INIT, s) : null; } catch (e) { return null; } };
+  // Anything loaded from the browser or a shared link is checked against the Init patch's shape:
+  // numbers must be finite, switches true/false, and choices from the known lists.
+  const ENUMS = { dest: DESTS.map((d) => d[0]), shape: SHAPES.map((d) => d[0]), type: FILTERS.map((d) => d[0]), div: DIVS, voices: VOICES.map((d) => d[0]) };
+  function clean(x, ref) {
+    if (Array.isArray(ref)) return ref.map((r, i) => clean(Array.isArray(x) ? x[i] : undefined, r));
+    if (ref && typeof ref === "object") { const o = {}; for (const k in ref) o[k] = clean(x && typeof x === "object" ? x[k] : undefined, ref[k]); return o; }
+    if (typeof ref === "number") { const n = Number(x); return Number.isFinite(n) ? n : ref; }
+    if (typeof ref === "boolean") return typeof x === "boolean" ? x : ref;
+    return typeof x === "string" ? x : ref;
+  }
+  function sanitize(x) {
+    const o = clean(x, INIT);
+    const fix = (obj, key, list) => { if (!list.includes(obj[key])) obj[key] = list[0] === "none" ? "none" : list.includes(INIT[key]) ? INIT[key] : list[0]; };
+    o.lfo.forEach((L, i) => { if (!ENUMS.dest.includes(L.dest)) L.dest = "none"; if (!ENUMS.shape.includes(L.shape)) L.shape = "sine"; if (!DIVS.includes(L.div)) L.div = "1/4"; });
+    if (!ENUMS.dest.includes(o.env2.dest)) o.env2.dest = "none";
+    BODY.forEach((b) => { if (!ENUMS.dest.includes(o.body[b.key].dest)) o.body[b.key].dest = "none"; });
+    if (!ENUMS.type.includes(o.filter.type)) o.filter.type = "lp24";
+    if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
+    fix(o, "voices", ENUMS.voices);
+    o.osc.forEach((c) => { c.uni = Math.max(1, Math.min(8, Math.round(c.uni))); });
+    o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(0.4, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
+    o.race.bars = BARS.includes(o.race.bars) ? o.race.bars : 32;
+    return o;
+  }
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? sanitize(merge(INIT, s)) : null; } catch (e) { return null; } };
   let P = load() || merge(INIT, {});
   let saveTimer = 0;
   const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }, 300); };
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
-  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [];
+  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [], liveBody = {}, liveRace = { playing: false, t: 0, pos: 0 };
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
   function startEngine() {
@@ -115,19 +161,25 @@
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => {
         if (data.type !== "state") return;
-        const moved = data.voices || voicesOn;   // full redraw only while something is sounding
+        const wasRacing = liveRace.playing;
+        const moved = data.voices || voicesOn || data.race.playing || wasRacing;   // full redraw only while something moves
         shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
-        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
+        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || []; liveBody = data.body || {}; liveRace = data.race;
+        // When a race run stops, Position stays where the runner got to.
+        if (wasRacing && !liveRace.playing) { P.pos = Math.min(1, Math.max(0, liveRace.pos)); refreshAll(); save(); sendParams(); }
+        raceUI();
         if (moved) scheduleDraw(); else scheduleMod();
       };
       engine.ctx = ctx; engine.node = node;
-      sendParams();
+      sendParams(); sendCurves();
       if (engine.pending) { sendTables(engine.pending); engine.pending = null; }
     })();
     engine.ready.catch((e) => { engine.ready = null; say(e.message); });
     return engine.ready;
   }
-  const sendParams = () => { if (engine.node) engine.node.port.postMessage({ type: "params", p: P }); };
+  const sendParams = () => { if (engine.node) engine.node.port.postMessage({ type: "params", p: { ...P, cap: LOW_POWER ? 4 : 8 } }); };
+  let curves = null;
+  const sendCurves = () => { if (engine.node && curves) engine.node.port.postMessage({ type: "curves", curves }); };
   function sendTables(msg) {
     if (!engine.node) { engine.pending = msg; return; }
     const transfer = [];
@@ -142,6 +194,10 @@
     engine.node.port.postMessage({ type: "noteOn", note, vel });
   }
   function noteOff(note) { keyState(note, false); if (engine.node) engine.node.port.postMessage({ type: "noteOff", note }); }
+  // Start the audio engine on the first click or key press anywhere, so the first note isn't late.
+  const warm = () => { startEngine().then(() => { if (engine.ctx.state !== "running") engine.ctx.resume(); }).catch(() => {}); };
+  window.addEventListener("pointerdown", warm, { once: true, capture: true });
+  window.addEventListener("keydown", warm, { once: true, capture: true });
   function allOff() { root.querySelectorAll(".key.on").forEach((k) => k.classList.remove("on")); if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }
 
   // ---- tables (background worker) ---------------------------------------------
@@ -225,6 +281,7 @@
     });
     show();
     wrap.refresh = show;
+    allKnobs.push(wrap);
     return wrap;
   }
 
@@ -267,10 +324,20 @@
     return [c, k];
   };
 
-  const scopes = [];
+  const scopes = [], allKnobs = [];
+  function refreshAll() { allKnobs.forEach((k) => k.isConnected && k.refresh()); }
+  // A small on/off switch for a card's title row.
+  const toggle = (label, get, set, title) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "tog"; b.textContent = label;
+    if (title) { b.title = title; b.setAttribute("aria-label", title); }
+    b.setAttribute("aria-pressed", String(get()));
+    b.addEventListener("click", () => { set(!get()); b.setAttribute("aria-pressed", String(get())); changed(); });
+    return b;
+  };
   function build() {
-    const oscBox = $("syn-oscs"), modBox = $("syn-mods"), glob = $("syn-global-knobs");
-    oscBox.textContent = ""; modBox.textContent = ""; glob.textContent = ""; scopes.length = 0;
+    const oscBox = $("syn-oscs"), modBox = $("syn-mods"), glob = $("syn-global-knobs"), perfBox = $("syn-perf"), fxBox = $("syn-fx");
+    [oscBox, modBox, glob, perfBox, fxBox].forEach((b) => { b.textContent = ""; });
+    scopes.length = 0; allKnobs.length = 0;
 
     let lastGrain = P.grain;
     glob.append(
@@ -278,7 +345,9 @@
       knob({ label: "Grain", big: true, min: 0.01, max: 0.4, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: (x) => (x < 0.001 ? "Off" : sec(x)) }),
+      knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: String }),
       knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
+      select("Voices", VOICES, () => P.voices, (v) => { P.voices = v; if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }),
     );
     onChange = () => { if (P.grain !== lastGrain) { lastGrain = P.grain; requestTables(120); } };
 
@@ -362,12 +431,17 @@
       };
       head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; redraw(); }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; redraw(); }));
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
+      const tg = document.createElement("div"); tg.className = "tg-row";
+      tg.append(toggle("Sync", () => L.sync, (v) => { L.sync = v; build(); }, `LFO ${i + 1}: sync the rate to BPM`),
+        toggle("Trig", () => L.retrig, (v) => { L.retrig = v; }, `LFO ${i + 1}: restart on every note`));
+      c.insertBefore(tg, kk);
       const body = document.createElement("div"); body.className = "lbody";
       c.insertBefore(body, kk); body.append(g, kk);
       lfoViz[i] = { svg: g, L, redraw };
       redraw();
       kk.append(
-        knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
+        L.sync ? divKnob("Rate", () => L.div, (v) => { L.div = v; }, "1/4")
+          : knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
         knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; redraw(); }, fmt: amtFmt(() => L.dest) }),
       );
       return c;
@@ -375,7 +449,99 @@
     const lfoBox = document.createElement("div"); lfoBox.className = "syn-lfos";
     lfoBox.append(...P.lfo.map((_, i) => lfoCard(i)));
     modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false, 0), envCard("Mod envelope", P.env2, INIT.env2, true, 1), lfoBox);
+
+    // Sub and noise
+    const [sc, sk] = card("subnoise", "Sub & noise");
+    sk.append(
+      knob({ label: "Sub", min: 0, max: 1, def: 0, get: () => P.sub.level, set: (v) => { P.sub.level = v; }, fmt: pct }),
+      knob({ label: "Sub oct", min: -2, max: -1, step: 1, def: -1, get: () => P.sub.oct, set: (v) => { P.sub.oct = v; }, fmt: String }),
+      knob({ label: "Noise", min: 0, max: 1, def: 0, sq: false, get: () => P.noise.level, set: (v) => { P.noise.level = v; }, fmt: pct }),
+      knob({ label: "Colour", min: 0, max: 1, def: 0.5, get: () => P.noise.color, set: (v) => { P.noise.color = v; }, fmt: pct }),
+    );
+
+    // Run the race: Position follows the run at its own pace
+    const [rc, rk] = card("race", "Run the race", toggle("Loop", () => P.race.loop, (v) => { P.race.loop = v; }, "Loop the race"));
+    const row = document.createElement("div"); row.className = "race-row";
+    const play = document.createElement("button"); play.type = "button"; play.id = "race-play"; play.setAttribute("aria-pressed", "false"); play.textContent = "Run";
+    const restart = document.createElement("button"); restart.type = "button"; restart.textContent = "Restart";
+    play.addEventListener("click", async () => {
+      try { await startEngine(); } catch (e) { return; }
+      if (engine.ctx.state !== "running") engine.ctx.resume();
+      engine.node.port.postMessage({ type: "race", cmd: liveRace.playing ? "stop" : "play" });
+    });
+    restart.addEventListener("click", () => { if (engine.node) engine.node.port.postMessage({ type: "race", cmd: "restart" }); });
+    row.append(play, restart, rk);
+    const bar = document.createElement("div"); bar.className = "race-bar"; bar.innerHTML = `<i id="race-bar"></i>`;
+    const read = document.createElement("p"); read.id = "race-read";
+    rc.append(row, bar, read);
+    rk.append(knob({ label: "Length", min: 0, max: BARS.length - 1, step: 1, def: BARS.indexOf(32), get: () => BARS.indexOf(P.race.bars), set: (v) => { P.race.bars = BARS[v]; raceUI(); }, fmt: (x) => BARS[x] + (BARS[x] === 1 ? " bar" : " bars") }));
+
+    // Body: heart rate, cadence and pace at the current stretch
+    const [bc, bk] = card("body", "Your body");
+    bk.remove();
+    const rows = document.createElement("div"); rows.className = "body-rows"; bc.appendChild(rows);
+    BODY.forEach((b) => {
+      const B = P.body[b.key], r = document.createElement("div"); r.className = "body-row"; r.dataset.key = b.key;
+      const nm = document.createElement("span"); nm.className = "b-name"; nm.textContent = b.name;
+      const meter = document.createElement("span"); meter.className = "b-meter"; meter.innerHTML = "<i></i>"; meter.title = b.name + " at the current position";
+      r.append(nm, select("Target", DESTS, () => B.dest, (v) => { B.dest = v; }),
+        knob({ label: "Amt", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => B.amt, set: (v) => { B.amt = v; }, fmt: amtFmt(() => B.dest) }), meter);
+      rows.appendChild(r);
+    });
+    const note = document.createElement("p"); note.className = "body-note"; note.id = "body-note"; bc.appendChild(note);
+    perfBox.append(rc, bc);
+
+    // Effects
+    const fxCard = (title, F, extra, knobs) => {
+      const head = document.createElement("div"); head.className = "picks";
+      const c0 = card("fx" + (F.on ? "" : " off"), title, head);
+      head.append(toggle("On", () => F.on, (v) => { F.on = v; c0[0].classList.toggle("off", !v); }, title + " on"), ...extra);
+      c0[1].append(...knobs);
+      return c0[0];
+    };
+    const C = P.fx.chorus, D = P.fx.delay, Rv = P.fx.reverb;
+    fxBox.append(sc,
+      fxCard("Chorus", C, [], [
+        knob({ label: "Rate", min: 0.05, max: 5, log: true, def: 0.5, get: () => C.rate, set: (v) => { C.rate = v; }, fmt: lfoHz }),
+        knob({ label: "Depth", min: 0, max: 1, def: 0.5, get: () => C.depth, set: (v) => { C.depth = v; }, fmt: pct }),
+        knob({ label: "Mix", min: 0, max: 1, def: 0.5, get: () => C.mix, set: (v) => { C.mix = v; }, fmt: pct })]),
+      fxCard("Delay", D, [toggle("Sync", () => D.sync, (v) => { D.sync = v; build(); }, "Sync the delay to BPM"), toggle("Ping-pong", () => D.pingpong, (v) => { D.pingpong = v; }, "Bounce repeats left and right")], [
+        D.sync ? divKnob("Time", () => D.div, (v) => { D.div = v; }, "1/8D")
+          : knob({ label: "Time", min: 0.02, max: 2.4, log: true, def: 0.35, get: () => D.time, set: (v) => { D.time = v; }, fmt: sec }),
+        knob({ label: "Feedback", min: 0, max: 0.95, def: 0.35, get: () => D.fb, set: (v) => { D.fb = v; }, fmt: pct }),
+        knob({ label: "Mix", min: 0, max: 1, def: 0.25, get: () => D.mix, set: (v) => { D.mix = v; }, fmt: pct })]),
+      fxCard("Reverb", Rv, [], [
+        knob({ label: "Size", min: 0, max: 1, def: 0.6, get: () => Rv.size, set: (v) => { Rv.size = v; }, fmt: pct }),
+        knob({ label: "Damp", min: 0, max: 1, def: 0.4, get: () => Rv.damp, set: (v) => { Rv.damp = v; }, fmt: pct }),
+        knob({ label: "Mix", min: 0, max: 1, def: 0.25, get: () => Rv.mix, set: (v) => { Rv.mix = v; }, fmt: pct })]),
+    );
+    raceUI();
     scheduleDraw();
+  }
+  // A knob that steps through tempo divisions (4 bars ... 1/16T).
+  const divKnob = (label, get, set, def) => knob({ label, min: 0, max: DIVS.length - 1, step: 1, def: DIVS.indexOf(def),
+    get: () => Math.max(0, DIVS.indexOf(get())), set: (v) => set(DIVS[v]), fmt: (x) => DIVS[x] });
+
+  // Run the race readout, and the body meters.
+  const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s2 = sec % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s2).padStart(2, "0"); };
+  function raceUI() {
+    const play = $("race-play"), read = $("race-read"), bar = $("race-bar");
+    if (!play || !read) return;
+    play.setAttribute("aria-pressed", String(liveRace.playing)); play.textContent = liveRace.playing ? "Stop" : "Run";
+    const lenSec = P.race.bars * 4 * 60 / P.bpm, total = run && run.body ? run.body.totalSecs : 0;
+    if (bar) bar.style.width = (Math.min(1, liveRace.t) * 100).toFixed(1) + "%";
+    const km = run ? (liveRace.playing ? liveRace.pos : P.pos) * run.km : 0;
+    read.textContent = total
+      ? `${clock(liveRace.t * total)} of ${clock(total)} into the race \u00b7 km ${km.toFixed(1)} \u00b7 plays in ${clock(lenSec)}`
+      : run ? `This run has no timing, so it plays at an even pace \u00b7 km ${km.toFixed(1)} \u00b7 plays in ${clock(lenSec)}` : "";
+    document.querySelectorAll(".body-row").forEach((r) => {
+      const k = r.dataset.key, has = !!(curves && curves[k]);
+      r.classList.toggle("na", !has);
+      const i = r.querySelector(".b-meter i"); if (i) i.style.width = has ? ((liveBody[k] || 0) * 100).toFixed(0) + "%" : "0";
+    });
+    const missing = BODY.filter((b) => !(curves && curves[b.key])).map((b) => b.none);
+    const note = $("body-note");
+    if (note) note.textContent = (missing.length ? missing.join(". ") + ". " : "") + "Meters: the reading at the current position, from the run\u2019s lowest to its highest.";
   }
 
   // ---- drawing ------------------------------------------------------------------------
@@ -499,6 +665,10 @@
     const dRe = 1 - w * w, dIm = k * w, den = Math.hypot(dRe, dIm);
     let mag = type === "hp12" ? (w * w) / den : type === "bp12" ? w / den : 1 / den;
     if (type === "lp24") mag *= mag;
+    if (type === "ladder") {   // four one-pole stages with resonance feedback: 1 / ((1 + s)^4 + k)
+      const kL = res * 4.1, a = 1 - w * w, re = a * a - 4 * w * w + kL, im = 4 * w * a;
+      mag = (1 + kL * 0.45) / Math.hypot(re, im);
+    }
     return 20 * Math.log10(Math.max(mag, 1e-6));
   }
   function curvePath(type, cutoff, res) {
@@ -649,16 +819,75 @@
   });
 
   // ---- presets ---------------------------------------------------------------------
-  const presetSel = $("syn-preset");
-  Object.keys(PRESETS).forEach((name) => { const o = document.createElement("option"); o.value = o.textContent = name; presetSel.appendChild(o); });
-  presetSel.value = "";
-  presetSel.addEventListener("change", () => {
-    const pr = PRESETS[presetSel.value];
-    if (!pr) return;
+  const presetSel = $("syn-preset"), USER = "waverunner-user-presets";
+  const userPresets = () => { try { const u = JSON.parse(localStorage.getItem(USER)); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
+  function fillPresets(selected = "") {
+    presetSel.querySelectorAll("optgroup").forEach((g) => g.remove());
+    const group = (label, names, prefix) => {
+      if (!names.length) return;
+      const g = document.createElement("optgroup"); g.label = label;
+      names.forEach((name) => { const o = document.createElement("option"); o.value = prefix + name; o.textContent = name; g.appendChild(o); });
+      presetSel.appendChild(g);
+    };
+    group("Presets", Object.keys(PRESETS), "b:");
+    group("Your presets", Object.keys(userPresets()).sort((a, b) => a.localeCompare(b)), "u:");
+    presetSel.value = selected;
+    $("syn-del").hidden = !selected.startsWith("u:");
+  }
+  function applyPatch(next) {
     const grainBefore = P.grain;
-    P = merge(INIT, pr); build(); save(); sendParams();
+    P = sanitize(next); build(); save(); sendParams();
     if (P.grain !== grainBefore) requestTables();
+  }
+  presetSel.addEventListener("change", () => {
+    const v = presetSel.value, name = v.slice(2);
+    const pr = v.startsWith("b:") ? PRESETS[name] : v.startsWith("u:") ? userPresets()[name] : null;
+    $("syn-del").hidden = !v.startsWith("u:");
+    if (pr) applyPatch(merge(INIT, pr));
   });
+  fillPresets();
+
+  const form = $("syn-save-form"), actions = root.querySelector(".syn-actions");
+  $("syn-save").addEventListener("click", () => {
+    actions.hidden = true; form.hidden = false;
+    const cur = presetSel.value.startsWith("u:") ? presetSel.value.slice(2) : "";
+    $("syn-save-name").value = cur; $("syn-save-name").focus();
+  });
+  const closeForm = () => { form.hidden = true; actions.hidden = false; };
+  $("syn-save-cancel").addEventListener("click", closeForm);
+  form.addEventListener("keydown", (e) => { if (e.key === "Escape") closeForm(); });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("syn-save-name").value.trim().slice(0, 40);
+    if (!name) { $("syn-save-name").focus(); return; }
+    const all = userPresets(); all[name] = JSON.parse(JSON.stringify(P));
+    try { localStorage.setItem(USER, JSON.stringify(all)); say(`Saved \u201c${name}\u201d in this browser.`); }
+    catch (err) { say("Couldn\u2019t save: this browser is blocking storage for the site."); }
+    closeForm(); fillPresets("u:" + name);
+  });
+  $("syn-del").addEventListener("click", () => {
+    const name = presetSel.value.slice(2), all = userPresets();
+    delete all[name];
+    try { localStorage.setItem(USER, JSON.stringify(all)); } catch (err) {}
+    fillPresets(); say(`Deleted \u201c${name}\u201d.`);
+  });
+
+  // Share: the whole patch goes in the link after #, so it never reaches a server.
+  const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const unb64u = (str) => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
+  $("syn-share").addEventListener("click", async () => {
+    const raceId = run && !String(run.id).startsWith("gpx-") ? "&run=" + encodeURIComponent(run.id) : "";
+    const url = location.origin + location.pathname + "#patch=" + b64u(JSON.stringify(P)) + raceId;
+    history.replaceState(null, "", url);
+    try { await navigator.clipboard.writeText(url); say("Link copied. Anyone who opens it gets this patch" + (raceId ? " on this race." : ".")); }
+    catch (err) { say("The link is in the address bar: copy it from there."); }
+  });
+  function loadFromLink() {
+    const m = /[#&]patch=([A-Za-z0-9_-]+)/.exec(location.hash);
+    if (!m) return;
+    try { applyPatch(merge(INIT, JSON.parse(unb64u(m[1])))); say("Loaded a shared patch."); }
+    catch (err) { say("That link\u2019s patch couldn\u2019t be read, so the synth kept your last settings."); }
+  }
 
   // Randomize within ranges that stay musical: 1-3 oscillators, a sensible filter, one of
   // three envelope characters, and LFOs that move things gently. Master volume is kept.
@@ -677,27 +906,37 @@
     R.osc = R.osc.map((o, k) => ({ ...o, on: on.has(k), level: rnd(0.4, 0.85), pan: chance(0.3) ? rnd(-0.35, 0.35) : 0,
       oct: pick([0, 0, 0, -1, -1, 1, -2]), semi: chance(0.15) ? pick([7, 12, -12, 5]) : 0, fine: chance(0.3) ? Math.round(rnd(-12, 12)) : 0,
       uni: pick([1, 1, 2, 3, 4, 6]), detune: rnd(0.05, 0.35), spread: rnd(0.3, 1) }));
-    R.filter = { type: pick(["lp24", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
-    const kind = pick(["pluck", "keys", "pad"]);
-    R.env1 = kind === "pluck" ? { a: rlog(0.001, 0.01), d: rlog(0.2, 0.8), s: rnd(0, 0.3), r: rlog(0.2, 0.6) }
+    R.filter = { type: pick(["ladder", "ladder", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
+    R.bpm = P.bpm; R.race = P.race; R.body = P.body;
+    R.sub = { level: chance(0.3) ? rnd(0.2, 0.6) : 0, oct: pick([-1, -1, -2]) };
+    R.noise = { level: chance(0.2) ? rnd(0.03, 0.15) : 0, color: rnd(0.2, 0.8) };
+    R.fx = {
+      chorus: { on: chance(0.4), rate: rlog(0.2, 1.2), depth: rnd(0.3, 0.8), mix: rnd(0.25, 0.6) },
+      delay: { on: chance(0.3), sync: true, div: pick(["1/8D", "1/8", "1/4", "1/4D", "1/16"]), time: 0.35, fb: rnd(0.2, 0.5), mix: rnd(0.12, 0.3), pingpong: chance(0.6) },
+      reverb: { on: chance(0.5), size: rnd(0.4, 0.9), damp: rnd(0.2, 0.6), mix: rnd(0.12, 0.35) } };
+    const kind = pick(["pluck", "keys", "pad", "mono"]);
+    R.voices = kind === "mono" ? pick(["mono", "legato"]) : "8";
+    R.env1 = kind === "pluck" || kind === "mono" ? { a: rlog(0.001, 0.01), d: rlog(0.2, 0.8), s: rnd(kind === "mono" ? 0.4 : 0, kind === "mono" ? 0.8 : 0.3), r: rlog(0.08, 0.6) }
       : kind === "keys" ? { a: rlog(0.003, 0.03), d: rlog(0.4, 1.5), s: rnd(0.3, 0.75), r: rlog(0.3, 0.9) }
       : { a: rlog(0.2, 1.5), d: rlog(0.5, 2), s: rnd(0.6, 0.95), r: rlog(0.8, 3) };
     const e2dest = pick(["cutoff", "cutoff", "cutoff", "pos", "none"]);
     R.env2 = { a: rlog(0.001, kind === "pad" ? 1.5 : 0.05), d: rlog(0.15, 1.5), s: rnd(0, 0.5), r: rlog(0.2, 1.5), dest: e2dest,
       amt: e2dest === "none" ? 0 : e2dest === "pos" ? rnd(-0.3, 0.3) : rnd(0.15, 0.6) };
     R.lfo = R.lfo.map(() => {
-      if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0 };
+      if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0, sync: false, div: "1/4", retrig: false };
       const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);
       const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5"]);
       const amt = dest === "pitch" ? rnd(0.002, 0.008) : dest === "pos" ? rnd(0.05, 0.4) : dest === "cutoff" ? rnd(0.03, 0.2) : rnd(0.05, 0.4);
-      return { shape, rate: dest === "pitch" ? rnd(4, 6.5) : rlog(0.04, 3), dest, amt: chance(0.5) ? amt : -amt };
+      const sync = dest !== "pitch" && chance(0.35);
+      return { shape, rate: dest === "pitch" ? rnd(4, 6.5) : rlog(0.04, 3), dest, amt: chance(0.5) ? amt : -amt,
+        sync, div: pick(["1 bar", "1/2", "1/4", "2 bars", "1/8"]), retrig: dest === "pitch" || chance(0.25) };
     });
     return R;
   }
   $("syn-random").addEventListener("click", () => {
     const grainBefore = P.grain;
-    P = randomPatch(); build(); save(); sendParams();
-    presetSel.value = "";
+    P = sanitize(randomPatch()); build(); save(); sendParams();
+    presetSel.value = ""; $("syn-del").hidden = true;
     if (P.grain !== grainBefore) requestTables();
   });
 
@@ -707,6 +946,23 @@
   function useRun(r) {
     if (!r || !r.track) return;
     run = r; mapCache = null;
+    // Distance-indexed heart rate, cadence and pace, and a map from race time to Position.
+    if (!r.body) r.body = W.bodyCurves(r.track, 512);
+    const b = r.body, f32 = (a) => (a ? Float32Array.from(a) : null);
+    let raceMap = null;
+    if (b.time) {
+      raceMap = new Float32Array(512);
+      for (let i = 0, j = 0; i < 512; i++) {
+        const t = i / 511;
+        while (j < 510 && b.time[j + 1] < t) j++;
+        const a = b.time[j], c = b.time[j + 1];
+        raceMap[i] = (j + (c > a ? Math.min(1, Math.max(0, (t - a) / (c - a))) : 0)) / 511;
+      }
+    }
+    curves = { raceMap, hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) };
+    sendCurves();
+    if (engine.node) engine.node.port.postMessage({ type: "race", cmd: "restart" });
+    raceUI();
     requestTables();
     scheduleDraw();
   }
@@ -716,5 +972,7 @@
 
   build();
   buildKeys();
+  loadFromLink();
+  window.addEventListener("hashchange", loadFromLink);
   if (window.waverunnerRun) useRun(window.waverunnerRun);
 })();
