@@ -1,0 +1,473 @@
+/* Waverunner synth: the controls, the on-screen and computer keyboards, MIDI, and the link
+   between the page's chosen run, the table builder (waverunner-tables.js) and the audio
+   engine (waverunner-synth-worklet.js). */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const root = $("synth");
+  if (!root) return;
+  const W = window.WaverunnerCore;
+  const NS = "http://www.w3.org/2000/svg";
+  const STORE = "waverunner-synth-v1";
+
+  const OSC = [
+    { name: "Bend", sub: "Road off the straight line", color: "--bend", file: "bend" },
+    { name: "Heading", sub: "Direction vs a steady turn", color: "--turn", file: "heading" },
+    { name: "Hills", sub: "Climbs vs a steady slope", color: "--hill", file: "hills" },
+    { name: "Longitude", sub: "East–west, whole run", color: "--lon", file: "longitude" },
+    { name: "Elevation", sub: "Height, whole run", color: "--ele", file: "elevation" },
+    { name: "Latitude", sub: "North–south, whole run", color: "--lat", file: "latitude" },
+  ];
+  const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
+  const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"]];
+  const FILTERS = [["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
+
+  // ---- patch ---------------------------------------------------------------
+  const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, norm: true, ...x });
+  const INIT = {
+    pos: 0.35, grain: 0.05, master: 0.7,
+    osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
+    filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
+    env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
+    env2: { a: 0.01, d: 0.6, s: 0.2, r: 0.5, dest: "cutoff", amt: 0.35 },
+    lfo: [{ shape: "tri", rate: 0.15, dest: "pos", amt: 0.12 }, { shape: "sine", rate: 5, dest: "pitch", amt: 0 }],
+  };
+  const merge = (base, over) => {
+    const out = JSON.parse(JSON.stringify(base));
+    (function walk(o, x) { for (const k in x) { if (x[k] && typeof x[k] === "object" && !Array.isArray(x[k]) && o[k]) walk(o[k], x[k]); else if (Array.isArray(x[k])) x[k].forEach((v, i) => { if (v && typeof v === "object") walk(o[k][i], v); else o[k][i] = v; }); else o[k] = x[k]; } })(out, over);
+    return out;
+  };
+  const PRESETS = {
+    "Init": INIT,
+    "Long Run Pad": merge(INIT, { pos: 0.2, grain: 0.08,
+      osc: [{ uni: 5, detune: 0.3, spread: 0.9, level: 0.7 }, { uni: 3, detune: 0.2, level: 0.35 }, {}, {}, {}, { on: true, oct: -1, level: 0.3 }],
+      filter: { type: "lp24", cutoff: 1500, res: 0.15 }, env1: { a: 0.9, d: 1.2, s: 0.8, r: 2.5 },
+      env2: { dest: "none", amt: 0 }, lfo: [{ shape: "tri", rate: 0.06, dest: "pos", amt: 0.3 }, { shape: "sine", rate: 0.3, dest: "pan", amt: 0.2 }] }),
+    "Corner Pluck": merge(INIT, { pos: 0.55, grain: 0.03,
+      osc: [{ level: 0.5 }, { level: 0.9, uni: 2, detune: 0.08 }, {}, {}, {}, {}],
+      filter: { type: "lp24", cutoff: 350, res: 0.25, keytrack: 0.5 }, env1: { a: 0.002, d: 0.6, s: 0, r: 0.35 },
+      env2: { a: 0.001, d: 0.3, s: 0, r: 0.3, dest: "cutoff", amt: 0.6 }, lfo: [{ amt: 0 }, { amt: 0 }] }),
+    "Hill Bass": merge(INIT, { pos: 0.4, grain: 0.06,
+      osc: [{ on: false }, { on: false }, { on: true, level: 0.9, oct: -1 }, {}, { on: true, oct: -2, level: 0.5 }, {}],
+      filter: { type: "lp12", cutoff: 700, res: 0.3, drive: 0.4, keytrack: 0.2 }, env1: { a: 0.004, d: 0.35, s: 0.7, r: 0.2 },
+      env2: { a: 0.002, d: 0.25, s: 0.1, r: 0.2, dest: "cutoff", amt: 0.3 }, lfo: [{ amt: 0 }, { shape: "sine", rate: 0.4, dest: "cutoff", amt: 0.08 }] }),
+    "Map Drone": merge(INIT, { pos: 0, grain: 0.05,
+      osc: [{ on: false }, { on: false }, {}, { on: true, level: 0.6, uni: 4, detune: 0.35 }, { on: true, level: 0.45, oct: -1 }, { on: true, level: 0.6, uni: 4, detune: 0.35, spread: 0.9 }],
+      filter: { type: "lp12", cutoff: 3000, res: 0.1 }, env1: { a: 1.5, d: 1, s: 1, r: 3 }, env2: { dest: "none", amt: 0 },
+      lfo: [{ shape: "saw", rate: 0.03, dest: "pos", amt: 1 }, { amt: 0 }] }),
+  };
+  const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? merge(INIT, s) : null; } catch (e) { return null; } };
+  let P = load() || merge(INIT, {});
+  let saveTimer = 0;
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }, 300); };
+
+  // ---- engine ----------------------------------------------------------------
+  const engine = { ctx: null, node: null, ready: null, pending: null };
+  let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
+
+  function startEngine() {
+    if (engine.ready) return engine.ready;
+    engine.ready = (async () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can’t run the synth (it needs AudioWorklet).");
+      const ctx = new AC({ latencyHint: "interactive" });
+      await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
+      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
+      node.connect(ctx.destination);
+      node.port.onmessage = ({ data }) => { if (data.type === "state") { shownPos = data.pos; voicesOn = data.voices; scheduleDraw(); } };
+      engine.ctx = ctx; engine.node = node;
+      sendParams();
+      if (engine.pending) { sendTables(engine.pending); engine.pending = null; }
+    })();
+    engine.ready.catch((e) => { engine.ready = null; say(e.message); });
+    return engine.ready;
+  }
+  const sendParams = () => { if (engine.node) engine.node.port.postMessage({ type: "params", p: P }); };
+  function sendTables(msg) {
+    if (!engine.node) { engine.pending = msg; return; }
+    const transfer = [];
+    msg.oscs.forEach((o) => { o.levels.forEach((l) => transfer.push(l.buffer)); transfer.push(o.gain.buffer); });
+    engine.node.port.postMessage({ type: "tables", oscs: msg.oscs }, transfer);
+  }
+  async function noteOn(note, vel = 0.8) {
+    keyState(note, true);
+    try { await startEngine(); } catch (e) { return; }
+    if (engine.ctx.state !== "running") engine.ctx.resume();
+    engine.node.port.postMessage({ type: "noteOn", note, vel });
+  }
+  function noteOff(note) { keyState(note, false); if (engine.node) engine.node.port.postMessage({ type: "noteOff", note }); }
+  function allOff() { root.querySelectorAll(".key.on").forEach((k) => k.classList.remove("on")); if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }
+
+  // ---- tables (background worker) ---------------------------------------------
+  let worker = null;
+  try { worker = new Worker("waverunner-tables.js"); } catch (e) { worker = null; }
+  const exports = {};
+  if (worker) worker.onmessage = ({ data }) => {
+    if (data.type === "export") { const done = exports[data.reqId]; delete exports[data.reqId]; if (done) done(data.frames); return; }
+    if (data.type === "error") { say(data.message); return; }
+    if (typeof data.reqId !== "number" || data.reqId < gotId) return;
+    gotId = data.reqId;
+    previews = data.previews;
+    sendTables(data);
+    $("syn-building").hidden = data.reqId !== reqId ? false : true;
+    scheduleDraw();
+  };
+  let tableTimer = 0;
+  function requestTables(delay = 0) {
+    if (!worker || !run || !run.track) return;
+    clearTimeout(tableTimer);
+    tableTimer = setTimeout(() => {
+      $("syn-building").hidden = false;
+      worker.postMessage({ reqId: ++reqId, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain: P.grain });
+    }, delay);
+  }
+
+  // ---- knob ------------------------------------------------------------------
+  const arc = (r, a0, a1) => {
+    const p = (a) => [24 + r * Math.cos(a), 24 + r * Math.sin(a)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const A0 = Math.PI * 0.75, SPAN = Math.PI * 1.5;
+  function knob({ label, min, max, get, set, def, log = false, step = 0, fmt, big = false, bipolar = false }) {
+    const wrap = document.createElement("div");
+    wrap.className = "knob" + (big ? " big" : "");
+    const id = "k" + Math.random().toString(36).slice(2, 8);
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 48 48"); svg.setAttribute("aria-hidden", "true");
+    const track = document.createElementNS(NS, "path"), val = document.createElementNS(NS, "path"), tick = document.createElementNS(NS, "line");
+    track.setAttribute("d", arc(19, A0, A0 + SPAN)); track.setAttribute("class", "k-track");
+    val.setAttribute("class", "k-val"); tick.setAttribute("class", "k-tick");
+    svg.append(track, val, tick);
+    const dial = document.createElement("div");
+    dial.className = "k-dial"; dial.tabIndex = 0; dial.setAttribute("role", "slider"); dial.id = id;
+    dial.setAttribute("aria-valuemin", min); dial.setAttribute("aria-valuemax", max);
+    const lab = document.createElement("span"); lab.className = "k-label"; lab.textContent = label; lab.id = id + "l";
+    const out = document.createElement("span"); out.className = "k-out";
+    dial.setAttribute("aria-labelledby", id + "l");
+    dial.appendChild(svg);
+    wrap.append(dial, lab, out);
+    const toN = (x) => (log ? Math.log(x / min) / Math.log(max / min) : (x - min) / (max - min));
+    const fromN = (n) => { let x = log ? min * Math.pow(max / min, n) : min + n * (max - min); if (step) x = Math.round(x / step) * step; return Math.min(max, Math.max(min, x)); };
+    const show = () => {
+      const x = get(), n = Math.min(1, Math.max(0, toN(x)));
+      const from = bipolar ? A0 + SPAN / 2 : A0, to = A0 + SPAN * n;
+      val.setAttribute("d", Math.abs(to - from) < 1e-3 ? "" : arc(19, Math.min(from, to), Math.max(from, to)));
+      const a = A0 + SPAN * n;
+      tick.setAttribute("x1", (24 + 9 * Math.cos(a)).toFixed(2)); tick.setAttribute("y1", (24 + 9 * Math.sin(a)).toFixed(2));
+      tick.setAttribute("x2", (24 + 17 * Math.cos(a)).toFixed(2)); tick.setAttribute("y2", (24 + 17 * Math.sin(a)).toFixed(2));
+      const text = fmt ? fmt(x) : String(x);
+      out.textContent = text; dial.setAttribute("aria-valuenow", x); dial.setAttribute("aria-valuetext", text);
+    };
+    const put = (n) => { set(fromN(Math.min(1, Math.max(0, n)))); show(); changed(); };
+    let drag = null;
+    dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, n: toN(get()) }; dial.focus(); e.preventDefault(); });
+    dial.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 1000 : 180; put(drag.n + (drag.y - e.clientY) / k); });
+    const end = () => { drag = null; };
+    dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
+    dial.addEventListener("dblclick", () => { set(def); show(); changed(); });
+    dial.addEventListener("wheel", (e) => { e.preventDefault(); put(toN(get()) - Math.sign(e.deltaY) * (step ? (step / (max - min)) : (e.shiftKey ? 0.002 : 0.02))); }, { passive: false });
+    dial.addEventListener("keydown", (e) => {
+      const fine = e.shiftKey ? 0.2 : 1, d = step && !log ? step / (max - min) : 0.01 * fine;
+      const map = { ArrowUp: d, ArrowRight: d, ArrowDown: -d, ArrowLeft: -d, PageUp: 0.1, PageDown: -0.1 };
+      if (e.key in map) { put(toN(get()) + map[e.key]); e.preventDefault(); }
+      else if (e.key === "Home") { put(0); e.preventDefault(); } else if (e.key === "End") { put(1); e.preventDefault(); }
+    });
+    show();
+    return wrap;
+  }
+
+  const select = (label, options, get, set) => {
+    const wrap = document.createElement("label"); wrap.className = "pick";
+    const span = document.createElement("span"); span.className = "k-label"; span.textContent = label;
+    const sel = document.createElement("select");
+    options.forEach(([v, t]) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); });
+    sel.value = get();
+    sel.addEventListener("change", () => { set(sel.value); changed(); });
+    wrap.append(span, sel);
+    return wrap;
+  };
+
+  // ---- formatting ---------------------------------------------------------------
+  const pct = (x) => Math.round(x * 100) + "%";
+  const spct = (x) => (x > 0 ? "+" : "") + Math.round(x * 100) + "%";
+  const sec = (x) => (x < 1 ? Math.round(x * 1000) + " ms" : x.toFixed(2) + " s");
+  const hz = (x) => (x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " kHz" : Math.round(x) + " Hz");
+  const lfoHz = (x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz";
+  const signed = (x) => (x > 0 ? "+" : "") + x;
+  const panFmt = (x) => (Math.abs(x) < 0.005 ? "C" : (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100));
+
+  // ---- build -------------------------------------------------------------------------
+  let onChange = null;
+  function changed() { save(); sendParams(); if (onChange) onChange(); scheduleDraw(); }
+
+  const card = (cls, title, extra) => {
+    const c = document.createElement("section"); c.className = "syn-card " + cls;
+    const h = document.createElement("h3"); h.textContent = title; c.appendChild(h);
+    if (extra) c.appendChild(extra);
+    const k = document.createElement("div"); k.className = "knobs"; c.appendChild(k);
+    return [c, k];
+  };
+
+  const scopes = [];
+  function build() {
+    const oscBox = $("syn-oscs"), modBox = $("syn-mods"), glob = $("syn-global-knobs");
+    oscBox.textContent = ""; modBox.textContent = ""; glob.textContent = ""; scopes.length = 0;
+
+    let lastGrain = P.grain;
+    glob.append(
+      knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
+      knob({ label: "Grain", big: true, min: 0.01, max: 0.4, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
+      knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
+    );
+    onChange = () => { if (P.grain !== lastGrain) { lastGrain = P.grain; requestTables(120); } };
+
+    OSC.forEach((O, k) => {
+      const o = P.osc[k];
+      const c = document.createElement("article"); c.className = "osc" + (o.on ? "" : " off"); c.style.setProperty("--c", `var(${O.color})`);
+      const head = document.createElement("header");
+      const pow = document.createElement("button"); pow.type = "button"; pow.className = "pow"; pow.setAttribute("aria-pressed", String(o.on));
+      pow.innerHTML = `<span class="led" aria-hidden="true"></span>`; pow.append(O.name);
+      pow.addEventListener("click", () => { o.on = !o.on; pow.setAttribute("aria-pressed", String(o.on)); c.classList.toggle("off", !o.on); changed(); });
+      const sub = document.createElement("span"); sub.className = "osc-sub"; sub.textContent = O.sub;
+      const dl = document.createElement("button"); dl.type = "button"; dl.className = "mini"; dl.textContent = ".wav";
+      dl.title = `Download ${O.name} as a wavetable for Serum or Vital`; dl.setAttribute("aria-label", dl.title);
+      dl.addEventListener("click", () => exportOsc(k));
+      head.append(pow, sub, dl);
+      const cv = document.createElement("canvas"); cv.className = "scope"; cv.setAttribute("role", "img");
+      cv.setAttribute("aria-label", `${O.name} wave at the current position`);
+      scopes.push({ cv, k });
+      const kn = document.createElement("div"); kn.className = "knobs";
+      const b = (label, key, opt) => knob({ label, get: () => o[key], set: (v) => { o[key] = v; }, def: INIT.osc[0][key] ?? 0, ...opt });
+      kn.append(
+        b("Level", "level", { min: 0, max: 1, fmt: pct, def: 0.6 }),
+        b("Pan", "pan", { min: -1, max: 1, fmt: panFmt, bipolar: true }),
+        b("Oct", "oct", { min: -3, max: 3, step: 1, fmt: signed, bipolar: true }),
+        b("Semi", "semi", { min: -12, max: 12, step: 1, fmt: signed, bipolar: true }),
+        b("Fine", "fine", { min: -100, max: 100, step: 1, fmt: (x) => signed(x) + "¢", bipolar: true }),
+        b("Unison", "uni", { min: 1, max: 8, step: 1, fmt: String, def: 1 }),
+        b("Detune", "detune", { min: 0, max: 1, fmt: pct }),
+        b("Spread", "spread", { min: 0, max: 1, fmt: pct }),
+      );
+      c.append(head, cv, kn);
+      if (k < 3) {
+        const lab = document.createElement("label"); lab.className = "norm";
+        const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = o.norm;
+        cb.addEventListener("change", () => { o.norm = cb.checked; changed(); });
+        lab.append(cb, " Normalize: every frame at full level");
+        c.appendChild(lab);
+      }
+      oscBox.appendChild(c);
+    });
+
+    const [fc, fk] = card("filter", "Filter", select("Type", FILTERS, () => P.filter.type, (v) => { P.filter.type = v; }));
+    fk.append(
+      knob({ label: "Cutoff", min: 20, max: 20000, log: true, def: INIT.filter.cutoff, get: () => P.filter.cutoff, set: (v) => { P.filter.cutoff = v; }, fmt: hz }),
+      knob({ label: "Res", min: 0, max: 1, def: INIT.filter.res, get: () => P.filter.res, set: (v) => { P.filter.res = v; }, fmt: pct }),
+      knob({ label: "Drive", min: 0, max: 1, def: 0, get: () => P.filter.drive, set: (v) => { P.filter.drive = v; }, fmt: pct }),
+      knob({ label: "Key track", min: 0, max: 1, def: INIT.filter.keytrack, get: () => P.filter.keytrack, set: (v) => { P.filter.keytrack = v; }, fmt: pct }),
+    );
+    const envCard = (title, E, I, withDest) => {
+      const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 200 52"); g.setAttribute("class", "envg"); g.setAttribute("aria-hidden", "true");
+      const head = withDest ? select("Target", DESTS, () => E.dest, (v) => { E.dest = v; }) : null;
+      const [c, kk] = card("env", title, head);
+      c.insertBefore(g, kk);
+      const draw = () => {
+        const tot = E.a + E.d + 0.6 + E.r, x = (t) => 4 + (t / tot) * 192, y = (v) => 48 - v * 42;
+        const d = `M4 48L${x(E.a)} 6L${x(E.a + E.d)} ${y(E.s)}L${x(E.a + E.d + 0.6)} ${y(E.s)}L196 48`;
+        g.innerHTML = `<path d="${d}" />`;
+      };
+      const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
+      kk.append(t("Attack", "a"), t("Decay", "d"),
+        knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
+      if (withDest) kk.append(knob({ label: "Amount", min: -1, max: 1, bipolar: true, def: 0, get: () => E.amt, set: (v) => { E.amt = v; }, fmt: spct }));
+      draw();
+      return c;
+    };
+    const lfoCard = (i) => {
+      const L = P.lfo[i];
+      const head = document.createElement("div"); head.className = "picks";
+      head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; }));
+      const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
+      kk.append(
+        knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
+        knob({ label: "Amount", min: -1, max: 1, bipolar: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; }, fmt: spct }),
+      );
+      return c;
+    };
+    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false), envCard("Mod envelope", P.env2, INIT.env2, true), lfoCard(0), lfoCard(1));
+    scheduleDraw();
+  }
+
+  // ---- drawing ------------------------------------------------------------------------
+  let drawQueued = false;
+  function scheduleDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
+  function draw() {
+    const pos = engine.node && voicesOn ? shownPos : P.pos;
+    drawMap(pos);
+    const dpr = window.devicePixelRatio || 1;
+    for (const { cv, k } of scopes) {
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w) continue;
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      const css = getComputedStyle(cv);
+      g.strokeStyle = css.getPropertyValue("--grid-line").trim() || "#241a13"; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+      if (!previews) continue;
+      const pv = previews[k], n = 128, o = P.osc[k];
+      let wave;
+      if (pv.frames > 1) {
+        const fp = pos * (pv.frames - 1), f0 = Math.min(Math.floor(fp), pv.frames - 2), t = fp - f0;
+        const gain = k < 3 && o.norm ? pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]) : 1;
+        wave = Array.from({ length: n }, (_, i) => (pv.wave[f0 * n + i] * (1 - t) + pv.wave[(f0 + 1) * n + i] * t) * gain);
+      } else wave = Array.from(pv.wave);
+      g.strokeStyle = css.getPropertyValue("color").trim(); g.lineWidth = 1.6; g.lineJoin = "round";
+      g.beginPath();
+      wave.forEach((v, i) => { const x = (i / (n - 1)) * w, y = h / 2 - Math.max(-1, Math.min(1, v)) * (h / 2 - 3); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      g.stroke();
+      if (k >= 3) {  // where the cycle starts reading: set by the position
+        g.strokeStyle = css.getPropertyValue("color").trim(); g.globalAlpha = 0.5; g.setLineDash([3, 3]);
+        g.beginPath(); g.moveTo(pos * w, 2); g.lineTo(pos * w, h - 2); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+      }
+    }
+    if (run && run.km) {
+      const w = Math.min(1, P.grain), s = pos * (1 - w);
+      $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
+    }
+  }
+
+  let mapCache = null;
+  function drawMap(pos) {
+    const svg = $("syn-map");
+    if (!run || !run.route) return;
+    if (!mapCache || mapCache.run !== run) {
+      const pts = run.route.filter(Boolean), xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      const W0 = 360, H0 = 240, pad = 14, minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const sc = Math.min((W0 - 2 * pad) / (maxX - minX || 1), (H0 - 2 * pad) / (maxY - minY || 1));
+      const ox = (W0 - (maxX - minX) * sc) / 2, oy = (H0 - (maxY - minY) * sc) / 2;
+      const P2 = run.route.map((p) => (p ? [ox + (p[0] - minX) * sc, H0 - oy - (p[1] - minY) * sc] : null));
+      const path = (a) => { let d = "", pen = false; for (const p of a) { if (!p) { pen = false; continue; } d += (pen ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = true; } return d; };
+      svg.innerHTML = `<path class="m-route" d="${path(P2)}"/><path class="m-hi" d=""/><circle class="m-dot" r="4.5"/>`;
+      mapCache = { run, P2, path };
+    }
+    const { P2, path } = mapCache, N = P2.length - 1, w = Math.min(1, P.grain), s = pos * (1 - w);
+    const a = Math.round(s * N), b = Math.max(a + 1, Math.round((s + w) * N));
+    svg.querySelector(".m-hi").setAttribute("d", path(P2.slice(a, b + 1)));
+    const dot = P2[Math.min(N, Math.round(pos * N))];
+    const c = svg.querySelector(".m-dot");
+    if (dot) { c.setAttribute("cx", dot[0]); c.setAttribute("cy", dot[1]); }
+  }
+
+  // ---- export ---------------------------------------------------------------------
+  let exportSeq = 0;
+  function exportOsc(k) {
+    if (!worker || !run) return;
+    const id = "x" + (++exportSeq);
+    exports[id] = (frames) => {
+      const slug = (run.day || "run").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "run";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(W.wavetableWav(frames, `${run.day} ${OSC[k].name}`));
+      a.download = `waverunner_${slug}_${OSC[k].file}${k < 3 ? "_grain-" + Math.round(P.grain * 1000) / 10 : ""}.wav`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    };
+    worker.postMessage({ type: "export", reqId: id, osc: k, normalize: P.osc[k].norm, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain: P.grain });
+  }
+
+  // ---- keyboards and MIDI ------------------------------------------------------------
+  let octave = 4;
+  const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const keysBox = $("syn-keys");
+  function buildKeys() {
+    keysBox.textContent = "";
+    const first = 12 * (octave + 1);
+    for (let n = first; n <= first + 24; n++) {
+      const pc = n % 12, black = [1, 3, 6, 8, 10].includes(pc);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "key " + (black ? "black" : "white"); b.dataset.note = n;
+      b.setAttribute("aria-label", NAMES[pc] + (Math.floor(n / 12) - 1));
+      if (pc === 0) { const s = document.createElement("span"); s.textContent = "C" + (Math.floor(n / 12) - 1); b.appendChild(s); }
+      b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); noteOn(n, 0.8); });
+      const up = () => { if (b.classList.contains("on")) noteOff(n); };
+      b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
+      b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); noteOn(n, 0.8); } });
+      b.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") noteOff(n); });
+      keysBox.appendChild(b);
+    }
+    $("syn-oct").textContent = `C${octave}–C${octave + 2}`;
+  }
+  function keyState(n, on) { const k = keysBox.querySelector(`[data-note="${n}"]`); if (k) k.classList.toggle("on", on); }
+  $("syn-oct-down").addEventListener("click", () => { allOff(); octave = Math.max(0, octave - 1); buildKeys(); });
+  $("syn-oct-up").addEventListener("click", () => { allOff(); octave = Math.min(7, octave + 1); buildKeys(); });
+
+  // Computer keyboard, laid out like Ableton's: A W S E D F T G Y H U J K O L P ;
+  const QWERTY = "awsedftgyhujkolp;";
+  const held = new Map();
+  const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+  window.addEventListener("keydown", (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+    const key = e.key.toLowerCase();
+    if (key === "z") { allOff(); held.clear(); octave = Math.max(0, octave - 1); buildKeys(); return; }
+    if (key === "x") { allOff(); held.clear(); octave = Math.min(7, octave + 1); buildKeys(); return; }
+    const i = QWERTY.indexOf(key);
+    if (i < 0 || held.has(key)) return;
+    const n = 12 * (octave + 1) + i;
+    held.set(key, n); noteOn(n, 0.8);
+  });
+  window.addEventListener("keyup", (e) => { const key = e.key.toLowerCase(); if (held.has(key)) { noteOff(held.get(key)); held.delete(key); } });
+  window.addEventListener("blur", () => { held.forEach((n) => noteOff(n)); held.clear(); });
+
+  $("syn-midi").addEventListener("click", async () => {
+    if (!navigator.requestMIDIAccess) { say("This browser doesn’t support MIDI. Try Chrome or Edge."); return; }
+    try {
+      const access = await navigator.requestMIDIAccess();
+      const hook = () => {
+        const names = [];
+        access.inputs.forEach((inp) => {
+          names.push(inp.name);
+          inp.onmidimessage = ({ data }) => {
+            const [st, d1, d2] = data, cmd = st & 0xf0;
+            if (cmd === 0x90 && d2 > 0) noteOn(d1, d2 / 127);
+            else if (cmd === 0x80 || (cmd === 0x90 && d2 === 0)) noteOff(d1);
+            else if (cmd === 0xe0 && engine.node) engine.node.port.postMessage({ type: "bend", value: (((d2 << 7) | d1) - 8192) / 8192 * 2 });
+            else if (cmd === 0xb0 && d1 === 1 && engine.node) engine.node.port.postMessage({ type: "wheel", value: d2 / 127 });
+            else if (cmd === 0xb0 && d1 === 123) allOff();
+          };
+        });
+        say(names.length ? `MIDI: ${names.join(", ")}. The mod wheel moves the position.` : "No MIDI devices found. Plug one in and it’ll connect.");
+      };
+      access.onstatechange = hook; hook();
+      $("syn-midi").setAttribute("aria-pressed", "true");
+    } catch (e) { say("MIDI access was blocked."); }
+  });
+
+  // ---- presets ---------------------------------------------------------------------
+  const presetSel = $("syn-preset");
+  Object.keys(PRESETS).forEach((name) => { const o = document.createElement("option"); o.value = o.textContent = name; presetSel.appendChild(o); });
+  presetSel.value = "";
+  presetSel.addEventListener("change", () => {
+    const pr = PRESETS[presetSel.value];
+    if (!pr) return;
+    const grainBefore = P.grain;
+    P = merge(INIT, pr); build(); save(); sendParams();
+    if (P.grain !== grainBefore) requestTables();
+  });
+
+  function say(msg) { $("syn-status").textContent = msg; }
+
+  // ---- the run (chosen in the race bar above) ---------------------------------------
+  function useRun(r) {
+    if (!r || !r.track) return;
+    run = r; mapCache = null;
+    requestTables();
+    scheduleDraw();
+  }
+  window.addEventListener("waverunner:run", (e) => useRun(e.detail));
+  window.addEventListener("resize", scheduleDraw);
+  if (!worker) say("This browser can’t build the wavetables in the background, so the synth is unavailable.");
+
+  build();
+  buildKeys();
+  if (window.waverunnerRun) useRun(window.waverunnerRun);
+})();

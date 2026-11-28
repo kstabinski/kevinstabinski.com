@@ -288,7 +288,15 @@
     return new Blob([buf], { type: "audio/wav" });
   }
 
-  const api = { FRAME, NUM_KEYS, NUM_FRAMES, parseGPX, buildRun, blendKeys, morphFrames, wavetableWav, wavTransform };
+  // Race tracks ship as whole numbers: lat/lng in millionths of a degree and altitude in
+  // tenths of a metre, each stored as the change from the previous point (lossless).
+  function decodeTrack(t) {
+    const run = (d, scale) => { const out = new Array(d.length); let v = 0; for (let i = 0; i < d.length; i++) { v += d[i]; out[i] = v / scale; } return out; };
+    return { lat: run(t.lat, 1e6), lng: run(t.lng, 1e6), alt: run(t.alt, 10), hasEle: t.hasEle !== false };
+  }
+
+  const api = { FRAME, NUM_KEYS, NUM_FRAMES, WINDOW, parseGPX, buildRun, blendKeys, morphFrames, wavetableWav, wavTransform,
+    decodeTrack, resample, detrend, sideOf, interp, linspace, maxAbs };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WaverunnerCore = api;
 })(typeof self !== "undefined" ? self : this);
