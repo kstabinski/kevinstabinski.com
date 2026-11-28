@@ -8,7 +8,7 @@
   const FRAME = 2048;      // samples per wavetable frame
   const NUM_KEYS = 32;     // keyframes in progress mode
   const NUM_FRAMES = 256;  // frames in a finished wavetable
-  const WINDOW = 0.12;     // stretch length as a fraction of the route
+  const WINDOW = 0.04;     // stretch length as a fraction of the route
   const MAP_POINTS = 400;
   const INGREDIENT_POINTS = 90;
   const PREVIEW = 512;     // samples per frame drawn and played on the page
