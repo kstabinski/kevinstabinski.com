@@ -6,7 +6,7 @@
   "use strict";
 
   const FRAME = 2048;      // samples per wavetable frame
-  const NUM_KEYS = 16;     // keyframes in progress mode
+  const NUM_KEYS = 32;     // keyframes in progress mode
   const NUM_FRAMES = 256;  // frames in a finished wavetable
   const WINDOW = 0.12;     // stretch length as a fraction of the route
   const MAP_POINTS = 400;
@@ -144,7 +144,7 @@
     return side;
   }
 
-  // _progress_keyframes: 16 full-length (2048) keyframes, each the same way up as the one before.
+  // _progress_keyframes: 32 full-length (2048) keyframes, each the same way up as the one before.
   function progressKeyframes(r, brightness = 0.5, elevation = 0.5) {
     const parts = stretchBounds(r.n).map(([a, b]) => [
       sideOf(r.X, r.Y, a, b), detrend(r.heading.subarray(a, b)), detrend(r.A.subarray(a, b)),
