@@ -570,39 +570,49 @@
 
   // ---- keyboards and MIDI ------------------------------------------------------------
   let octave = 4;
-  const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-  const keysBox = $("syn-keys");
-  function buildKeys() {
-    keysBox.textContent = "";
-    const first = 12 * (octave + 1);
-    for (let n = first; n <= first + 24; n++) {
-      const pc = n % 12, black = [1, 3, 6, 8, 10].includes(pc);
-      const b = document.createElement("button");
-      b.type = "button"; b.className = "key " + (black ? "black" : "white"); b.dataset.note = n;
-      b.setAttribute("aria-label", NAMES[pc] + (Math.floor(n / 12) - 1));
-      if (pc === 0) { const s = document.createElement("span"); s.textContent = "C" + (Math.floor(n / 12) - 1); b.appendChild(s); }
-      b.addEventListener("pointerdown", (e) => { b.setPointerCapture(e.pointerId); noteOn(n, 0.8); });
-      const up = () => { if (b.classList.contains("on")) noteOff(n); };
-      b.addEventListener("pointerup", up); b.addEventListener("pointercancel", up); b.addEventListener("lostpointercapture", up);
-      b.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); noteOn(n, 0.8); } });
-      b.addEventListener("keyup", (e) => { if (e.key === "Enter" || e.key === " ") noteOff(n); });
-      keysBox.appendChild(b);
-    }
-    $("syn-oct").textContent = `C${octave}–C${octave + 2}`;
-  }
-  function keyState(n, on) { const k = keysBox.querySelector(`[data-note="${n}"]`); if (k) k.classList.toggle("on", on); }
-  $("syn-oct-down").addEventListener("click", () => { allOff(); octave = Math.max(0, octave - 1); buildKeys(); });
-  $("syn-oct-up").addEventListener("click", () => { allOff(); octave = Math.min(7, octave + 1); buildKeys(); });
-
   // Computer keyboard, laid out like Ableton's: A W S E D F T G Y H U J K O L P ;
   const QWERTY = "awsedftgyhujkolp;";
+  const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const keysBox = $("syn-keys");
+  // The full 88-key piano, A0 to C8. The octave buttons and Z/X only move which keys the
+  // computer keyboard plays; those keys are marked on the piano.
+  const LOW = 21, HIGH = 108;
+  function buildKeys() {
+    keysBox.textContent = "";
+    for (let n = LOW; n <= HIGH; n++) {
+      const pc = n % 12, black = [1, 3, 6, 8, 10].includes(pc);
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "key " + (black ? "black" : "white"); b.dataset.note = n; b.tabIndex = -1;
+      b.setAttribute("aria-label", NAMES[pc] + (Math.floor(n / 12) - 1));
+      if (pc === 0) { const s = document.createElement("span"); s.textContent = "C" + (Math.floor(n / 12) - 1); b.appendChild(s); }
+      keysBox.appendChild(b);
+    }
+    markRange();
+  }
+  function markRange() {
+    const first = 12 * (octave + 1), last = first + QWERTY.length - 1;
+    keysBox.querySelectorAll(".key").forEach((k) => { const n = +k.dataset.note; k.classList.toggle("qw", n >= first && n <= last); });
+    $("syn-oct").textContent = `Keys C${octave}\u2013E${octave + 1}`;
+  }
+  // Mouse and touch: press a key, or hold and slide across the piano for a glissando.
+  let padNote = -1, padId = null;
+  const noteUnder = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const k = el && el.closest && el.closest(".key"); return k && keysBox.contains(k) ? +k.dataset.note : -1; };
+  const padTo = (n) => { if (n === padNote) return; if (padNote >= 0) noteOff(padNote); padNote = n; if (n >= 0) noteOn(n, 0.8); };
+  keysBox.addEventListener("pointerdown", (e) => { const n = noteUnder(e); if (n < 0) return; padId = e.pointerId; keysBox.setPointerCapture(e.pointerId); padTo(n); e.preventDefault(); });
+  keysBox.addEventListener("pointermove", (e) => { if (padId === e.pointerId) padTo(noteUnder(e)); });
+  const padEnd = (e) => { if (padId !== e.pointerId) return; padId = null; padTo(-1); };
+  keysBox.addEventListener("pointerup", padEnd); keysBox.addEventListener("pointercancel", padEnd);
+  function keyState(n, on) { const k = keysBox.querySelector(`[data-note="${n}"]`); if (k) k.classList.toggle("on", on); }
+  $("syn-oct-down").addEventListener("click", () => { allOff(); held.clear(); octave = Math.max(0, octave - 1); markRange(); });
+  $("syn-oct-up").addEventListener("click", () => { allOff(); held.clear(); octave = Math.min(6, octave + 1); markRange(); });
+
   const held = new Map();
   const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
   window.addEventListener("keydown", (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const key = e.key.toLowerCase();
-    if (key === "z") { allOff(); held.clear(); octave = Math.max(0, octave - 1); buildKeys(); return; }
-    if (key === "x") { allOff(); held.clear(); octave = Math.min(7, octave + 1); buildKeys(); return; }
+    if (key === "z") { allOff(); held.clear(); octave = Math.max(0, octave - 1); markRange(); return; }
+    if (key === "x") { allOff(); held.clear(); octave = Math.min(6, octave + 1); markRange(); return; }
     const i = QWERTY.indexOf(key);
     if (i < 0 || held.has(key)) return;
     const n = 12 * (octave + 1) + i;

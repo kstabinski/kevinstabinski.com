@@ -153,11 +153,16 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .viz-dot{fill:var(--ink);stroke:currentColor;stroke-width:1.5}
 .syn-play{display:grid;gap:6px}
 .syn-play .row{gap:8px 12px}
-.keys{position:relative;display:flex;height:92px;overflow-x:auto;user-select:none;-webkit-user-select:none;touch-action:none;padding-bottom:2px}
-.key{flex:0 0 auto;padding:0;border-radius:0 0 3px 3px;position:relative}
-.key.white{width:clamp(28px,4vw,44px);height:100%;background:#e9dccb;border:1px solid #3a2a1e;color:#3a2a1e;display:flex;align-items:flex-end;justify-content:center}
-.key.white span{font-size:10px;font-family:var(--mono);padding-bottom:4px}
-.key.black{width:clamp(18px,2.6vw,28px);height:62%;margin:0 calc(clamp(18px,2.6vw,28px) / -2);z-index:1;background:#1b130d;border:1px solid #000}
+/* Full 88-key piano: 52 white keys share the width; black keys sit over the gaps and take no width. */
+.keys-wrap{overflow-x:auto;padding-bottom:2px}
+.keys{--ww:calc(100% / 52);position:relative;display:flex;height:60px;min-width:640px;user-select:none;-webkit-user-select:none;touch-action:none}
+.key{padding:0;border-radius:0 0 2px 2px;position:relative;cursor:pointer}
+.key.white{flex:1 1 0;min-width:0;height:100%;background:#e9dccb;border:1px solid #3a2a1e;border-left-width:0;color:#3a2a1e;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.key.white:first-child{border-left-width:1px}
+.key.white span{font-size:10px;font-family:var(--mono);padding-bottom:3px;line-height:1}
+.key.black{flex:0 0 auto;width:calc(var(--ww) * .62);height:60%;margin:0 calc(var(--ww) * -.31);z-index:1;background:#1b130d;border:1px solid #000;border-top:0}
+.key.white.qw{background:#f3e3c7;box-shadow:inset 0 -3px 0 var(--accent)}
+.key.black.qw{box-shadow:inset 0 -3px 0 var(--accent)}
 .key.white:hover{background:#f6eadb}.key.black:hover{background:#2b1f16}
 .key.on.white{background:var(--accent)}.key.on.black{background:var(--accent)}
 #syn-status{margin:0;font-size:.85rem;color:var(--ink-soft)}
@@ -245,7 +250,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
         <button type="button" id="syn-midi" aria-pressed="false">Connect MIDI</button>
         <span class="cap">Keys A&ndash;; play, Z/X octave</span>
       </div>
-      <div class="keys" id="syn-keys" aria-label="Keyboard"></div>
+      <div class="keys-wrap"><div class="keys" id="syn-keys" role="group" aria-label="Piano, A0 to C8"></div></div>
       <p id="syn-status" aria-live="polite"></p>
     </div>
   </section>
