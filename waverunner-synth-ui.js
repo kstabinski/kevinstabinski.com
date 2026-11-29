@@ -9,6 +9,11 @@
   const W = window.WaverunnerCore;
   const NS = "http://www.w3.org/2000/svg";
   const STORE = "waverunner-synth-v1";
+  // Inside the Waverunner plugin, the plugin plays the sound and keeps the patch, presets and
+  // clipboard, through window.WaverunnerHost. On the website there's no host and the browser
+  // does all of that.
+  const HOST = window.WaverunnerHost || null;
+  const store = HOST ? HOST.storage : { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
   const OSC = [
     { name: "Bend", sub: "Road off the straight line", color: "--bend", file: "bend" },
@@ -136,32 +141,42 @@
     o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(0.4, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
     return o;
   }
-  const load = () => { try { const s = JSON.parse(localStorage.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? sanitize(merge(INIT, s)) : null; } catch (e) { return null; } };
+  const load = () => { try { const s = JSON.parse(store.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? sanitize(merge(INIT, s)) : null; } catch (e) { return null; } };
   let P = load() || merge(INIT, {});
   let saveTimer = 0;
-  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} }, 300); };
+  const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { try { store.setItem(STORE, JSON.stringify(P)); } catch (e) {} }, 300); };
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
   let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [];
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
+  // What the engine reports about 30 times a second: where it's reading, the newest voice's
+  // filter and envelopes, and the LFOs.
+  function onEngineState(data) {
+    if (data.type !== "state") return;
+    const moved = data.voices || voicesOn;   // full redraw only while something is sounding
+    shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
+    liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
+    if (moved) scheduleDraw(); else scheduleMod();
+  }
   function startEngine() {
     if (engine.ready) return engine.ready;
     engine.ready = (async () => {
+      if (HOST) {   // the plugin makes the sound
+        engine.ctx = { state: "running", resume() {} };
+        engine.node = { port: { postMessage: (m) => HOST.send(m) } };
+        HOST.onState = onEngineState;
+        sendParams(); sendCurves();
+        return;
+      }
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can’t run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
       const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
       node.connect(ctx.destination);
-      node.port.onmessage = ({ data }) => {
-        if (data.type !== "state") return;
-        const moved = data.voices || voicesOn;   // full redraw only while something is sounding
-        shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
-        liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
-        if (moved) scheduleDraw(); else scheduleMod();
-      };
+      node.port.onmessage = ({ data }) => onEngineState(data);
       engine.ctx = ctx; engine.node = node;
       sendParams(); sendCurves();
       if (engine.pending) { sendTables(engine.pending); engine.pending = null; }
@@ -402,7 +417,7 @@
       const [c, kk] = card("env", title, head);
       c.insertBefore(g, kk);
       const draw = () => { g.innerHTML = envShape(E) + `<circle class="viz-dot" r="3.6" visibility="hidden"/>`; };
-      envViz[which] = { svg: g, E };
+      envViz[which] = { svg: g, E, draw };
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
         knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
@@ -773,7 +788,7 @@
 
   // ---- presets ---------------------------------------------------------------------
   const presetSel = $("syn-preset"), USER = "waverunner-user-presets";
-  const userPresets = () => { try { const u = JSON.parse(localStorage.getItem(USER)); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
+  const userPresets = () => { try { const u = JSON.parse(store.getItem(USER)); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
   function fillPresets(selected = "") {
     presetSel.querySelectorAll("optgroup").forEach((g) => g.remove());
     const group = (label, names, prefix) => {
@@ -792,6 +807,23 @@
     P = sanitize(next); build(); save(); sendParams();
     if (P.grain !== grainBefore) requestTables();
   }
+  // The plugin's parameters changed (automation, undo, a preset chosen in the host): show them.
+  // Only numbers changed: update the patch in place and redraw, so a knob being dragged isn't
+  // rebuilt under the mouse. Anything else (a filter type, a switch): rebuild the controls.
+  if (HOST) HOST.setPatch = (next) => {
+    const nxt = sanitize(merge(INIT, next)), grainBefore = P.grain;
+    const layout = (p) => JSON.stringify(p, (k, v) => (typeof v === "number" ? undefined : v));
+    if (layout(nxt) !== layout(P)) { P = nxt; build(); }
+    else {
+      (function into(a, b) { for (const k in b) { if (b[k] && typeof b[k] === "object") into(a[k], b[k]); else a[k] = b[k]; } })(P, nxt);
+      refreshAll();
+      envViz.forEach((v) => v && v.draw && v.draw());
+      lfoViz.forEach((v) => v && v.redraw());
+    }
+    save();
+    if (P.grain !== grainBefore) requestTables(120);
+    scheduleDraw();
+  };
   presetSel.addEventListener("change", () => {
     const v = presetSel.value, name = v.slice(2);
     const pr = v.startsWith("b:") ? PRESETS[name] : v.startsWith("u:") ? userPresets()[name] : null;
@@ -814,14 +846,14 @@
     const name = $("syn-save-name").value.trim().slice(0, 40);
     if (!name) { $("syn-save-name").focus(); return; }
     const all = userPresets(); all[name] = JSON.parse(JSON.stringify(P));
-    try { localStorage.setItem(USER, JSON.stringify(all)); say(`Saved \u201c${name}\u201d in this browser.`); }
+    try { store.setItem(USER, JSON.stringify(all)); say(HOST ? `Saved \u201c${name}\u201d.` : `Saved \u201c${name}\u201d in this browser.`); }
     catch (err) { say("Couldn\u2019t save: this browser is blocking storage for the site."); }
     closeForm(); fillPresets("u:" + name);
   });
   $("syn-del").addEventListener("click", () => {
     const name = presetSel.value.slice(2), all = userPresets();
     delete all[name];
-    try { localStorage.setItem(USER, JSON.stringify(all)); } catch (err) {}
+    try { store.setItem(USER, JSON.stringify(all)); } catch (err) {}
     fillPresets(); say(`Deleted \u201c${name}\u201d.`);
   });
 
@@ -830,9 +862,9 @@
   const unb64u = (str) => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
   $("syn-share").addEventListener("click", async () => {
     const raceId = run && !String(run.id).startsWith("gpx-") ? "&run=" + encodeURIComponent(run.id) : "";
-    const url = location.origin + location.pathname + "#patch=" + b64u(JSON.stringify(P)) + raceId;
-    history.replaceState(null, "", url);
-    try { await navigator.clipboard.writeText(url); say("Link copied. Anyone who opens it gets this patch" + (raceId ? " on this race." : ".")); }
+    const url = (HOST ? HOST.siteUrl : location.origin + location.pathname) + "#patch=" + b64u(JSON.stringify(P)) + raceId;
+    if (!HOST) history.replaceState(null, "", url);
+    try { await (HOST ? HOST.copyText(url) : navigator.clipboard.writeText(url)); say("Link copied. Anyone who opens it gets this patch" + (raceId ? " on this race." : ".")); }
     catch (err) { say("The link is in the address bar: copy it from there."); }
   });
   function loadFromLink() {
@@ -917,6 +949,8 @@
   build();
   buildKeys();
   loadFromLink();
+  // In the plugin, MIDI comes from the host, and the engine is there from the start.
+  if (HOST) { $("syn-midi").hidden = true; startEngine(); }
   window.addEventListener("hashchange", loadFromLink);
   if (window.waverunnerRun) useRun(window.waverunnerRun);
 })();
