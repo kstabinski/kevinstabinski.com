@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Waverunner &mdash; Kev&rsquo;s Kitchen</title>
-<meta name="description" content="Waverunner: a wavetable synth played by your runs. Six oscillators built from a race's bends, corners and hills and its longitude, elevation and latitude, with unison, a filter, envelopes and LFOs. Use my races or your own GPX file, and see how a race becomes a wavetable.">
+<meta name="description" content="Waverunner: a wavetable synth played by your activities. Six oscillators built from an activity's bends, corners and hills and its latitude, longitude and elevation, with unison, a filter, envelopes and LFOs. Use my races, rides and hikes or your own GPX file, and see how an activity becomes a wavetable.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -20,7 +20,7 @@
   --panel:var(--bg-raise); --sunk:#0a0705; --muted:var(--ink-soft); --grid:#241a13;
   --fg:var(--ink); --wave:var(--ink); --route:#4a3829;
   --bend:#2ea39c; --turn:#d97f2f; --hill:#48b476; --hill-fill:rgba(72,180,118,.18);
-  --lon:#7d9fe0; --ele:#c58bd9; --lat:#dcb45c; --hr:#e0705f; --cad:#9bc45a; --pace:#5fc2d9;
+  --lon:#7d9fe0; --ele:#c58bd9; --lat:#dcb45c; --hr:#e0705f; --cad:#9bc45a; --pace:#5fc2d9; --pwr:#ee8fb4; --grade:#b9a27c;
   --display:"DM Serif Display", Georgia, serif;
   --body:"Figtree", system-ui, -apple-system, sans-serif;
   --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -220,11 +220,11 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   <header class="top">
     <div class="brand">
       <h1>Waverunner</h1>
-      <p>A wavetable synth played by a run. Pick one of my races or load a GPX file of your own: three oscillators are built from the road at the position you choose (its bends, its corners, its hills), and three from the whole run&rsquo;s longitude, elevation and latitude. Play it with your computer keyboard, the keys below, or a MIDI controller.</p>
+      <p>A wavetable synth played by an activity. Pick one of my races, rides or hikes, or load a GPX file of your own: three oscillators are built from the section of the route at the position you choose (its bends, its corners, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it with your computer keyboard, the keys below, or a MIDI controller.</p>
     </div>
   </header>
 
-  <section class="panel source" aria-label="Choose a run">
+  <section class="panel source" aria-label="Choose an activity">
     <div class="runs" id="runs">
       <label class="file-btn">Add your own GPX<input id="gpx" type="file" accept=".gpx,application/gpx+xml" multiple></label>
     </div>
@@ -258,10 +258,10 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
           <p id="syn-readout"></p>
           <details class="syn-info">
             <summary>What do these do?</summary>
-            <p><b>Position</b> picks the stretch of road the Bend, Heading and Hills oscillators are built from, and where in the cycle Longitude, Elevation and Latitude start. <b>Grain</b> is how long that stretch is, as a share of the run. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the road oscillators is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
+            <p><b>Position</b> picks the section of the route the Bend, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
             <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
-            <p><b>LFO shapes</b> include the run itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b> and <b>Pace</b> from start to finish as one cycle (lowest in the run at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the run felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
-            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current run. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
+            <p><b>LFO shapes</b> include the activity itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b>, <b>Pace</b> (Speed on a ride), <b>Power</b> and <b>Grade</b> (how steep) from start to finish as one cycle (lowest in the activity at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the activity felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
+            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current activity. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
           </details>
         </div>
       </div>
@@ -283,22 +283,23 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     </div>
   </section>
 
-  <h2 class="explain-h" id="explain">How a race becomes a wavetable</h2>
-  <p class="explain-intro">This follows the synth above. <b>Position</b> picks a stretch of road and <b>Grain</b> sets how long it is; the Bend, Heading and Hills oscillators are built from that stretch, and Longitude, Elevation and Latitude from the whole run. Turn the knobs or play a note with movement on Position, and everything here moves with it.</p>
-  <p class="status" id="status" aria-live="polite">Loading races&hellip;</p>
+  <h2 class="explain-h" id="explain">How an activity becomes a wavetable</h2>
+  <p class="explain-intro"><b>Position</b> and <b>Grain</b> determine a section of the route. A straight line connects the start and end of the section. The actual route is compared to the straight line with respect to position, direction, and elevation.</p>
+  <p class="status" id="status" aria-live="polite">Loading activities&hellip;</p>
 
   <div class="pair">
     <section class="panel" aria-labelledby="map-h">
-      <h2 id="map-h">Where in the race</h2>
+      <h2 id="map-h">Where in the activity</h2>
       <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the stretch the synth is playing highlighted"></svg>
-      <p class="cap">The highlighted stretch is what Bend, Heading and Hills are built from. Dashed: the straight line from its start to its end, which Bend and Heading are measured against.</p>
+      <p class="cap">The highlighted section is what Bend, Heading and Hills are built from. Dashed: the straight line from its start to its end, which Bend and Heading are measured against.</p>
     </section>
     <section class="panel" aria-labelledby="ing-h">
-      <h2 id="ing-h">The road oscillators</h2>
+      <h2 id="ing-h">The section oscillators</h2>
+      <p class="cap osc-about">Bend, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
       <div class="ing-stack">
         <div>
           <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: meters off the straight line (+ right, &minus; left)</p>
-          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the road bends from the straight line"></svg>
+          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
         </div>
         <div>
           <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: degrees compared with a steady turn (+ left, &minus; right)</p>
@@ -313,32 +314,32 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   </div>
 
   <section class="panel" aria-labelledby="axes-h">
-    <h2 id="axes-h">The route oscillators: longitude, elevation, latitude</h2>
-    <p class="cap">The first way I made these wavetables: take one reading from the whole run, start to finish, and squeeze it into a single cycle. Longitude is how far east or west you were, elevation how high, latitude how far north or south. In the synth, Position sets where in the cycle each one starts (the dashed line). These waves end at a different level from where they start, which gives them a buzzy edge; the road oscillators avoid that by measuring each stretch against a straight line from its start to its end.</p>
+    <h2 id="axes-h">The activity oscillators</h2>
+    <p class="cap osc-about">Latitude, Longitude, and Elevation are built with respect to the entire activity. Position sets the phase of these oscillators.</p>
     <div class="trio">
       <div>
+        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
+        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The activity's latitude as one wave cycle"></svg>
+      </div>
+      <div>
         <p class="cap"><span class="swatch" style="background:var(--lon)"></span><b>Longitude</b></p>
-        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The run's longitude as one wave cycle"></svg>
+        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The activity's longitude as one wave cycle"></svg>
       </div>
       <div>
         <p class="cap"><span class="swatch" style="background:var(--ele)"></span><b>Elevation</b></p>
-        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The run's elevation as one wave cycle"></svg>
+        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The activity's elevation as one wave cycle"></svg>
         <p class="axis-note" id="ele-note" hidden>This file has no elevation, so this wave is flat.</p>
-      </div>
-      <div>
-        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
-        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The run's latitude as one wave cycle"></svg>
       </div>
     </div>
   </section>
 
   <section class="notes" aria-label="How it works">
-    <p>Every stretch is measured by distance, so standing at a traffic light or a water stop adds nothing. Each road oscillator has 256 frames: frame 1 is the stretch at the start line and frame 256 the one that ends at the finish, so turning Position sweeps through the race. Every frame is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
-    <p>To use your own run, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere.</p>
+    <p>Every stretch is measured by distance, so standing at a traffic light or a water stop adds nothing. Each section oscillator has 256 frames: frame 1 is the section at the start and frame 256 the one that ends at the finish, so turning Position sweeps through the activity. Every frame is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
+    <p>To use your own activity, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere.</p>
   </section>
 
   <div class="page-foot">
-    <p>These are four of my races, tracked on my watch: the Cherry Blossom 10 Miler and the Eugene, Marine Corps and Philly marathons. Each one becomes a synth, and so can yours.</p>
+    <p>These are ten of my activities, tracked on my watch: four races (the Cherry Blossom 10 Miler and the Eugene, Marine Corps and Philly marathons), two rides (around the border of DC, and across Tuscany from Pisa to Florence) and four hikes (the Nakasendo trail, Lake Serene, Lake Twenty-Two and Mount Hiei). Each one becomes a synth, and so can yours.</p>
     <a class="more-link" href="kitchen.html">Back to Kev&rsquo;s Kitchen &rarr;</a>
   </div>
   <footer id="contact">
@@ -450,7 +451,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   function render() {
     if (!run) return;
     const [s0, s1] = stretch();
-    status.textContent = `${run.day}: the synth is on the stretch from ${(s0 * run.km).toFixed(2)} to ${(s1 * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (Position ${Math.round(view.pos * 100)}%, Grain ${(view.grain * 100).toFixed(view.grain < 0.1 ? 1 : 0)}%).`;
+    status.textContent = `${run.day}: the synth is on the section from ${(s0 * run.km).toFixed(2)} to ${(s1 * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (Position ${Math.round(view.pos * 100)}%, Grain ${(view.grain * 100).toFixed(view.grain < 0.1 ? 1 : 0)}%).`;
     drawMap();
     drawIngredients();
     drawAxis($("axis-lon"), run.axes.lon, "var(--lon)");
@@ -473,7 +474,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   }
 
   // Runs are grouped by kind, in this order; a run without one is yours (a GPX you added).
-  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"], ["yours", "Your runs"]];
+  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"], ["yours", "Your activities"]];
   function groupFor(kind) {
     const k = KINDS.some(([key]) => key === kind) ? kind : "yours";
     let g = document.querySelector(`#runs .run-group[data-kind="${k}"]`);
@@ -495,6 +496,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     const small = document.createElement("small");
     small.textContent = `${r.where ? r.where + " · " : ""}${r.km.toFixed(1)} km`;
     b.appendChild(small);
+    if (r.fullName) b.title = r.fullName;   // the menu's short name, and the full one on hover
     b.addEventListener("click", () => selectRun(r.id));
     groupFor(r.kind).appendChild(b);
   }
@@ -518,7 +520,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     const srcStatus = $("src-status");
     const list = [...files].filter((f) => /\.gpx$/i.test(f.name) || f.type.includes("gpx"));
     if (!list.length) { srcStatus.textContent = "That isn't a GPX file. Export one from Strava or Garmin Connect and try again."; return; }
-    srcStatus.textContent = "Reading your run…";
+    srcStatus.textContent = "Reading your activity…";
     await new Promise((ok) => setTimeout(ok, 30));  // let the message paint before the maths
     let last = null;
     const problems = [];
@@ -545,9 +547,9 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     d.runs.forEach((r) => { r.track = W.decodeTrack(r.track); });
     data = d;
     d.runs.forEach(addRunButton);
-    const shared = /[#&]run=([\w-]+)/.exec(location.hash);   // a shared patch link can name the race
+    const shared = /[#&](?:activity|run)=([\w-]+)/.exec(location.hash);   // a shared patch link can name the activity (older links say run=)
     selectRun(shared && d.runs.some((r) => r.id === shared[1]) ? shared[1] : d.runs[0].id);
-  }).catch(() => { $("src-status").textContent = "The run data didn't load. Reload the page to try again."; });
+  }).catch(() => { $("src-status").textContent = "The activity data didn't load. Reload the page to try again."; });
 })();
 </script>
 </body>
