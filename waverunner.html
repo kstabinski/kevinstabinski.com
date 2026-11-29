@@ -53,6 +53,11 @@ input[type="range"]{width:100%;accent-color:var(--accent)}
 svg{width:100%;height:auto;display:block;overflow:visible}
 svg text{fill:var(--ink-faint);font-family:var(--mono);font-size:11px}
 .swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
+/* The runs, grouped by kind (races, rides, hikes, then any you add), each under a small label. */
+.runs{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 22px}
+.run-group{display:grid;gap:5px;min-width:0}
+.runs .file-btn{align-self:flex-end}
+@media (max-width:600px){.run-group{width:100%}.run-group .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.run-group .seg button{padding:7px 6px}.run-group .seg button small{white-space:nowrap}.runs .file-btn{width:100%;justify-content:center}}
 .file-btn{border:1px dashed var(--ink-faint);background:transparent;padding:7px 12px;border-radius:2px;cursor:pointer;font-weight:500;font-size:14px;display:inline-flex;align-items:center}
 .file-btn:hover{background:var(--sunk);border-color:var(--ink-soft)}
 .file-btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
@@ -220,9 +225,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   </header>
 
   <section class="panel source" aria-label="Choose a run">
-    <div class="row">
-      <span class="label">Run</span>
-      <div class="seg" id="runs" role="group" aria-label="Choose a race"></div>
+    <div class="runs" id="runs">
       <label class="file-btn">Add your own GPX<input id="gpx" type="file" accept=".gpx,application/gpx+xml" multiple></label>
     </div>
     <p class="src-status" id="src-status" aria-live="polite"></p>
@@ -469,6 +472,23 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     render();
   }
 
+  // Runs are grouped by kind, in this order; a run without one is yours (a GPX you added).
+  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"], ["yours", "Your runs"]];
+  function groupFor(kind) {
+    const k = KINDS.some(([key]) => key === kind) ? kind : "yours";
+    let g = document.querySelector(`#runs .run-group[data-kind="${k}"]`);
+    if (g) return g.querySelector(".seg");
+    g = document.createElement("div"); g.className = "run-group"; g.dataset.kind = k;
+    g.setAttribute("role", "group"); g.setAttribute("aria-labelledby", "runs-" + k);
+    const label = document.createElement("span"); label.className = "label"; label.id = "runs-" + k;
+    label.textContent = KINDS.find(([key]) => key === k)[1];
+    const seg = document.createElement("div"); seg.className = "seg";
+    g.append(label, seg);
+    // Groups keep the order of KINDS, before the Add your own GPX button.
+    const later = [...document.querySelectorAll("#runs .run-group")].find((x) => KINDS.findIndex(([key]) => key === x.dataset.kind) > KINDS.findIndex(([key]) => key === k));
+    $("runs").insertBefore(g, later || $("runs").querySelector(".file-btn"));
+    return seg;
+  }
   function addRunButton(r) {
     const b = document.createElement("button"); b.type = "button"; b.dataset.id = r.id;
     b.textContent = r.day;
@@ -476,7 +496,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     small.textContent = `${r.where ? r.where + " · " : ""}${r.km.toFixed(1)} km`;
     b.appendChild(small);
     b.addEventListener("click", () => selectRun(r.id));
-    $("runs").appendChild(b);
+    groupFor(r.kind).appendChild(b);
   }
 
   // Your own GPX: parsed and turned into sound right here, never uploaded.
