@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Waverunner &mdash; Kev&rsquo;s Kitchen</title>
-<meta name="description" content="Waverunner: a wavetable synth played by your runs. Six oscillators built from a race's bends, corners and hills and its longitude, elevation and latitude, with unison, a filter, envelopes and LFOs. Use my races or your own GPX file, and see how a race becomes a wavetable.">
+<meta name="description" content="Waverunner: a wavetable synth played by your activities. Six oscillators built from an activity's bends, corners and hills and its latitude, longitude and elevation, with unison, a filter, envelopes and LFOs. Use my races, rides and hikes or your own GPX file, and see how an activity becomes a wavetable.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,189 +13,7 @@
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icons/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<style>
-/* Layout: a run on the bench. Controls first; the route map beside the frame it makes; the three ingredients of that stretch underneath. Ingredient colors are tuned for the site's dark panels. */
-:root{
-  --maxw:1160px;
-  --panel:var(--bg-raise); --sunk:#0a0705; --muted:var(--ink-soft); --grid:#241a13;
-  --fg:var(--ink); --wave:var(--ink); --route:#4a3829;
-  --bend:#2ea39c; --turn:#d97f2f; --hill:#48b476; --hill-fill:rgba(72,180,118,.18);
-  --lon:#7d9fe0; --ele:#c58bd9; --lat:#dcb45c; --hr:#e0705f; --cad:#9bc45a; --pace:#5fc2d9;
-  --display:"DM Serif Display", Georgia, serif;
-  --body:"Figtree", system-ui, -apple-system, sans-serif;
-  --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-}
-*{box-sizing:border-box}
-button,input,select{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.app{position:relative;z-index:1;max-width:var(--maxw);margin:0 auto;padding:0 var(--pad) clamp(2rem,5vh,3rem);font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:16px}
-header.top{padding:clamp(3rem,10vh,6rem) 0 clamp(.5rem,2vh,1rem)}
-.brand h1{font-family:var(--display);font-weight:300;font-size:clamp(2.4rem,8vw,4.25rem);letter-spacing:-0.025em;margin:0 0 .85rem;line-height:1.05;text-wrap:balance}
-.brand p{margin:0;color:var(--ink-soft);max-width:54ch;font-size:clamp(1rem,0.97rem + 0.15vw,1.075rem);line-height:1.6}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:2px;padding:16px;display:grid;gap:10px;min-width:0}
-.panel h2{font-family:var(--display);font-weight:400;font-size:1.35rem;letter-spacing:-.01em;margin:0}
-.controls{gap:14px}
-.row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
-.label{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-button,select{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:2px;cursor:pointer;font-weight:500;font-size:14px}
-button:hover,select:hover{background:var(--sunk)}
-button[aria-pressed="true"]{background:var(--accent);color:#1a0f07;border-color:var(--accent);font-weight:600}
-.seg button small{display:block;font-size:11.5px;opacity:.75;font-family:var(--mono)}
-input[type="range"]{width:100%;accent-color:var(--accent)}
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
-.status{margin:0}
-.status b{font-weight:600;color:var(--ink)}
-.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:16px}
-.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
-.cap{margin:0;color:var(--muted);font-size:.88rem;max-width:56ch}
-.cap b{color:var(--ink);font-weight:600}
-svg{width:100%;height:auto;display:block;overflow:visible}
-svg text{fill:var(--ink-faint);font-family:var(--mono);font-size:11px}
-.swatch{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px}
-.file-btn{border:1px dashed var(--ink-faint);background:transparent;padding:7px 12px;border-radius:2px;cursor:pointer;font-weight:500;font-size:14px;display:inline-flex;align-items:center}
-.file-btn:hover{background:var(--sunk);border-color:var(--ink-soft)}
-.file-btn:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.file-btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.axis-note{margin:6px 0 0;color:var(--muted);font-size:.82rem}
-body.dragging .source{outline:2px dashed var(--accent);outline-offset:4px}
-/* ---- Synth: dark rack in the style of a software synth; each oscillator wears its ingredient colour ---- */
-.source{gap:10px}
-.src-status{margin:0;color:var(--muted);font-size:.88rem}
-.src-status:empty{display:none}
-.synth{display:grid;gap:10px}
-.syn-head{display:grid;grid-template-columns:minmax(130px,190px) minmax(0,1fr);gap:8px 18px;align-items:center}
-.syn-head-main{display:grid;gap:6px;min-width:0}
-.syn-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.syn-title-row h2{font-family:var(--display);font-weight:400;font-size:1.45rem;margin:0;line-height:1.1}
-.syn-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.syn-actions select{padding:5px 8px;font-size:13.5px;max-width:200px}
-.syn-actions button,.syn-save-form button{padding:5px 11px;font-size:13.5px}
-.syn-save-form{display:flex;align-items:center;gap:8px;margin-left:auto}
-.syn-save-form[hidden]{display:none}
-.syn-save-form input{padding:5px 8px;font-size:13.5px;width:170px;background:var(--sunk);border:1px solid var(--line);border-radius:2px;color:var(--ink)}
-.syn-fx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.syn-card.fx .knob{width:54px}
-.tg-row{display:flex;gap:6px}
-.syn-card.fx{--c:var(--accent-2)}
-.syn-card.off .knobs,.syn-card.off .fx-graph{opacity:.45}
-.tog{padding:2px 8px;font-size:11.5px;font-family:var(--mono);color:var(--muted)}
-.tog[aria-pressed="true"]{color:#1a0f07;background:var(--c);border-color:var(--c)}
-#syn-global-knobs .pick{align-self:center;gap:4px}
-#syn-global-knobs .pick select{max-width:110px}
-.syn-sub-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
-.syn-building{font-size:12px;color:var(--muted);font-family:var(--mono)}
-#syn-map{width:100%;height:auto;max-height:128px}
-#syn-map .m-route{fill:none;stroke:var(--route);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
-#syn-map .m-hi{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
-#syn-map .m-dot{fill:var(--ink)}
-#syn-global-knobs{display:flex;gap:6px 14px;align-items:flex-end;flex-wrap:wrap}
-#syn-readout{margin:0;font-size:.85rem;color:var(--ink-soft);max-width:64ch}
-.syn-oscs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.osc{--grid-line:#241a13;background:var(--sunk);border:1px solid var(--line);border-top:2px solid var(--c);border-radius:2px;padding:8px;display:grid;gap:6px;color:var(--c);min-width:0}
-.osc.off{opacity:.55}
-.osc.off .scope{opacity:.4}
-.osc header{display:flex;align-items:center;gap:6px;min-width:0}
-.osc .osc-sub{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pow{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;font-weight:600;font-size:13px;color:var(--ink)}
-.pow .led{width:8px;height:8px;border-radius:50%;background:var(--line);box-shadow:inset 0 0 0 1px var(--ink-faint)}
-.pow[aria-pressed="true"]{background:var(--panel);color:var(--ink);border-color:var(--c);font-weight:600}
-.pow[aria-pressed="true"] .led{background:var(--c);box-shadow:inset 0 0 0 1px var(--c)}
-button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--muted)}
-.scope{width:100%;height:40px;display:block;color:var(--c)}
-.knobs{display:flex;flex-wrap:wrap;gap:4px 2px}
-.osc .knobs{display:grid;grid-template-columns:repeat(8,auto);justify-content:space-between;gap:4px 2px}
-.osc .k-label,.syn-card.env .k-label{letter-spacing:0}
-.syn-card.lfo .knob{width:58px}
-.syn-card.env .knobs{display:grid;grid-template-columns:repeat(auto-fit,minmax(40px,1fr));gap:4px 3px}
-.syn-card.env .knob{width:auto}
-.knob{display:grid;justify-items:center;gap:0;width:46px;color:var(--c,var(--accent))}
-.osc .knob{width:auto;min-width:0}
-.knob.big{width:62px}
-.k-dial{width:32px;height:32px;cursor:ns-resize;touch-action:none;border-radius:50%}
-.knob.big .k-dial{width:48px;height:48px}
-.k-dial svg{width:100%;height:100%}
-.k-track{fill:none;stroke:var(--line);stroke-width:4;stroke-linecap:round}
-.k-val{fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round}
-.k-tick{stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
-.k-label{font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;text-align:center;line-height:1.15;white-space:nowrap}
-.k-out{font-family:var(--mono);font-size:10.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.syn-mods{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px}
-.syn-lfos{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.fbody{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
-.fbody .knobs{display:grid;grid-template-columns:repeat(3,58px);gap:4px 0}
-.fbody .knob{width:58px}
-.fgraph{width:100%;height:auto;max-height:132px;display:block;background:#080604;border:1px solid var(--line);border-radius:2px;cursor:crosshair;touch-action:none}
-.fgraph .fg-grid{stroke:var(--grid);stroke-width:1}
-.fgraph .fg-zero{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
-.fgraph .fg-lab{fill:var(--ink-faint);font-family:var(--mono);font-size:9px}
-.fgraph .fg-area{fill:rgba(224,138,60,.14)}
-.fgraph .fg-line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round}
-.fgraph .fg-line.dim{stroke-opacity:.35}
-.fgraph .fg-live{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linejoin:round}
-.fgraph .fg-handle{fill:var(--ink);stroke:var(--accent);stroke-width:2}
-.syn-card{--c:var(--accent);background:var(--sunk);border:1px solid var(--line);border-radius:2px;padding:8px;display:grid;gap:6px;align-content:start;min-width:0}
-.card-head{display:flex;align-items:center;gap:6px;min-width:0;min-height:26px}
-.card-head h3{flex:none;margin-right:auto;white-space:nowrap}
-.card-head .picks{min-width:0;flex:0 1 auto}
-.card-head .picks .pick{min-width:0;flex:1 1 0}
-.card-head .picks select{width:100%}
-.card-head .pick .k-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.card-head .picks{display:flex;gap:4px}
-.syn-card h3{margin:0;font-size:13px;font-weight:600;color:var(--ink);letter-spacing:.02em}
-.syn-card.lfo{--c:var(--accent-2)}
-.pick{display:grid;gap:3px}
-.pick select{padding:3px 4px;font-size:12.5px;width:100%;max-width:120px}
-.picks{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.envg{width:100%;height:40px;display:block;color:var(--c);background:#080604;border:1px solid var(--line);border-radius:2px}
-.lbody{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
-.lfog{width:100%;height:auto;max-height:52px;display:block;color:var(--c);background:#080604;border:1px solid var(--line);border-radius:2px}
-.lfog.idle .viz-line{stroke-opacity:.35}
-.viz-fill{fill:currentColor;fill-opacity:.14}
-.viz-line{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}
-.viz-mid{stroke:var(--grid);stroke-width:1}
-.viz-dot{fill:var(--ink);stroke:currentColor;stroke-width:1.5}
-.syn-play{display:grid;gap:6px}
-.syn-play .row{gap:8px 12px}
-/* Full 88-key piano: 52 white keys share the width; black keys sit over the gaps and take no width. */
-.keys-wrap{overflow-x:auto;padding-bottom:2px}
-.keys{--ww:calc(100% / 52);position:relative;display:flex;height:60px;min-width:640px;user-select:none;-webkit-user-select:none;touch-action:none}
-.key{padding:0;border-radius:0 0 2px 2px;position:relative;cursor:pointer}
-.key.white{flex:1 1 0;min-width:0;height:100%;background:#e9dccb;border:1px solid #3a2a1e;border-left-width:0;color:#3a2a1e;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
-.key.white:first-child{border-left-width:1px}
-.key.white span{font-size:10px;font-family:var(--mono);padding-bottom:3px;line-height:1}
-.key.black{flex:0 0 auto;width:calc(var(--ww) * .62);height:60%;margin:0 calc(var(--ww) * -.31);z-index:1;background:#1b130d;border:1px solid #000;border-top:0}
-.key.white.qw{background:#f3e3c7;box-shadow:inset 0 -3px 0 var(--accent)}
-.key.black.qw{box-shadow:inset 0 -3px 0 var(--accent)}
-.key.white:hover{background:#f6eadb}.key.black:hover{background:#2b1f16}
-.key.on.white{background:color-mix(in oklab,var(--accent) calc(35% + var(--v,1) * 65%),#e9dccb)}.key.on.black{background:color-mix(in oklab,var(--accent) calc(35% + var(--v,1) * 65%),#1b130d)}
-#syn-status{margin:0;font-size:.85rem;color:var(--ink-soft)}
-.syn-vel{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-soft)}
-.vel-bar{width:46px;height:6px;background:var(--line);border-radius:1px;overflow:hidden;display:inline-block}
-.vel-bar i{display:block;height:100%;width:79%;background:var(--accent)}
-@media (max-width:600px){.syn-head{grid-template-columns:minmax(0,1fr)}#syn-map{max-height:110px}.syn-actions{margin-left:0}}
-#syn-status:empty{display:none}
-.syn-info{font-size:.85rem;color:var(--ink-soft);max-width:64ch}
-.syn-info summary{cursor:pointer;color:var(--muted);font-size:12px;width:max-content}
-.syn-info summary:hover{color:var(--ink)}
-.syn-info p{margin:6px 0 0}
-.explain-h{font-family:var(--display);font-weight:400;font-size:clamp(1.6rem,3.5vw,2.2rem);margin:clamp(1.5rem,5vh,3rem) 0 0;letter-spacing:-.01em}
-.explain-intro{margin:0;color:var(--ink-soft);max-width:68ch}
-.ing-stack{display:grid;gap:4px}
-.ing-stack .cap{margin:0}
-@media (max-width:1100px){.syn-fx{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-card.filter{grid-column:1/-1}.syn-lfos{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-oscs{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:700px){.syn-oscs{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:820px){.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:520px){.syn-fx{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:520px){.syn-save-form,.syn-actions{flex-wrap:wrap}.osc .knobs{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch}.syn-mods,.syn-lfos{grid-template-columns:minmax(0,1fr)}.fbody{grid-template-columns:minmax(0,1fr)}}
-.notes{color:var(--ink-soft);font-size:.92rem;display:grid;gap:8px;max-width:54ch}
-.notes p{margin:0}
-.page-foot{position:relative;z-index:1;border-top:1px solid var(--line);padding:clamp(2rem,5vh,3rem) 0 clamp(3rem,8vh,5rem)}
-.page-foot p{color:var(--ink-faint);font-size:0.85rem;max-width:60ch;margin:0 0 1.5rem}
-@media (max-width:820px){
-  .pair,.trio{grid-template-columns:minmax(0,1fr)}
-}
-</style>
+<link rel="stylesheet" href="waverunner.css">
 </head>
 <body>
 <div class="atmosphere" aria-hidden="true"></div>
@@ -215,14 +33,12 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   <header class="top">
     <div class="brand">
       <h1>Waverunner</h1>
-      <p>A wavetable synth played by a run. Pick one of my races or load a GPX file of your own: three oscillators are built from the road at the position you choose (its bends, its corners, its hills), and three from the whole run&rsquo;s longitude, elevation and latitude. Play it with your computer keyboard, the keys below, or a MIDI controller.</p>
+      <p>A wavetable synth played by an activity. Pick one of my races, rides or hikes, or load a GPX file of your own: three oscillators are built from the section of the route at the position you choose (its bends, its corners, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it with your computer keyboard, the keys below, or a MIDI controller.</p>
     </div>
   </header>
 
-  <section class="panel source" aria-label="Choose a run">
-    <div class="row">
-      <span class="label">Run</span>
-      <div class="seg" id="runs" role="group" aria-label="Choose a race"></div>
+  <section class="panel source" aria-label="Choose an activity">
+    <div class="runs" id="runs">
       <label class="file-btn">Add your own GPX<input id="gpx" type="file" accept=".gpx,application/gpx+xml" multiple></label>
     </div>
     <p class="src-status" id="src-status" aria-live="polite"></p>
@@ -230,7 +46,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 
   <section class="panel synth" id="synth" aria-labelledby="syn-h">
     <div class="syn-head">
-      <svg id="syn-map" viewBox="0 0 360 240" role="img" aria-label="Route map with the stretch at the current position highlighted"></svg>
+      <svg id="syn-map" viewBox="0 0 360 240" role="img" aria-label="Route map with the section at the current position highlighted"></svg>
       <div class="syn-head-main">
         <div class="syn-title-row">
           <h2 id="syn-h">Waverunner</h2>
@@ -255,10 +71,10 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
           <p id="syn-readout"></p>
           <details class="syn-info">
             <summary>What do these do?</summary>
-            <p><b>Position</b> picks the stretch of road the Bend, Heading and Hills oscillators are built from, and where in the cycle Longitude, Elevation and Latitude start. <b>Grain</b> is how long that stretch is, as a share of the run. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the road oscillators is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
+            <p><b>Position</b> picks the section of the route the Wander, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
             <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
-            <p><b>LFO shapes</b> include the run itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b> and <b>Pace</b> from start to finish as one cycle (lowest in the run at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the run felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
-            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current run. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
+            <p><b>LFO shapes</b> include the activity itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b>, <b>Speed</b>, <b>Power</b> and <b>Grade</b> (how steep) from start to finish as one cycle (lowest in the activity at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the activity felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
+            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current activity. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
           </details>
         </div>
       </div>
@@ -280,29 +96,29 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     </div>
   </section>
 
-  <h2 class="explain-h" id="explain">How a race becomes a wavetable</h2>
-  <p class="explain-intro">This follows the synth above. <b>Position</b> picks a stretch of road and <b>Grain</b> sets how long it is; the Bend, Heading and Hills oscillators are built from that stretch, and Longitude, Elevation and Latitude from the whole run. Turn the knobs or play a note with movement on Position, and everything here moves with it.</p>
-  <p class="status" id="status" aria-live="polite">Loading races&hellip;</p>
+  <h2 class="explain-h" id="explain">How an activity becomes a wavetable</h2>
+  <p class="explain-intro"><b>Position</b> and <b>Grain</b> determine a section of the route. A straight line connects the start and end of the section. The actual route is compared to the straight line with respect to position, direction, and elevation.</p>
+  <p class="status" id="status" aria-live="polite">Loading activities&hellip;</p>
 
   <div class="pair">
     <section class="panel" aria-labelledby="map-h">
-      <h2 id="map-h">Where in the race</h2>
-      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the stretch the synth is playing highlighted"></svg>
-      <p class="cap">The highlighted stretch is what Bend, Heading and Hills are built from. Dashed: the straight line from its start to its end, which Bend and Heading are measured against.</p>
+      <h2 id="map-h">Where in the activity</h2>
+      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the section the synth is playing highlighted, and a dashed straight line from its start to its end"></svg>
     </section>
     <section class="panel" aria-labelledby="ing-h">
-      <h2 id="ing-h">The road oscillators</h2>
+      <h2 id="ing-h">The section oscillators</h2>
+      <p class="cap osc-about">Wander, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
       <div class="ing-stack">
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: metres off the straight line (+ right, &minus; left)</p>
-          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the road bends from the straight line"></svg>
+          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Wander</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
+          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
         </div>
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: degrees compared with a steady turn (+ left, &minus; right)</p>
+          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: the direction of travel in degrees, with the section&rsquo;s overall turn taken out (+ left, &minus; right)</p>
           <svg id="ing-turn" viewBox="0 0 520 120" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
         </div>
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: elevation in metres; the shaded gap from the steady slope is what counts</p>
+          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: height in meters; what counts is the shaded gap between the route and a steady slope from start to end</p>
           <svg id="ing-hill" viewBox="0 0 520 120" role="img" aria-label="Elevation compared with a steady slope"></svg>
         </div>
       </div>
@@ -310,32 +126,32 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   </div>
 
   <section class="panel" aria-labelledby="axes-h">
-    <h2 id="axes-h">The route oscillators: longitude, elevation, latitude</h2>
-    <p class="cap">The first way I made these wavetables: take one reading from the whole run, start to finish, and squeeze it into a single cycle. Longitude is how far east or west you were, elevation how high, latitude how far north or south. In the synth, Position sets where in the cycle each one starts (the dashed line). These waves end at a different level from where they start, which gives them a buzzy edge; the road oscillators avoid that by measuring each stretch against a straight line from its start to its end.</p>
+    <h2 id="axes-h">The activity oscillators</h2>
+    <p class="cap osc-about">Latitude, Longitude, and Elevation are built with respect to the entire activity. Position sets the phase of these oscillators.</p>
     <div class="trio">
       <div>
+        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
+        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The activity's latitude as one wave cycle"></svg>
+      </div>
+      <div>
         <p class="cap"><span class="swatch" style="background:var(--lon)"></span><b>Longitude</b></p>
-        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The run's longitude as one wave cycle"></svg>
+        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The activity's longitude as one wave cycle"></svg>
       </div>
       <div>
         <p class="cap"><span class="swatch" style="background:var(--ele)"></span><b>Elevation</b></p>
-        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The run's elevation as one wave cycle"></svg>
+        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The activity's elevation as one wave cycle"></svg>
         <p class="axis-note" id="ele-note" hidden>This file has no elevation, so this wave is flat.</p>
-      </div>
-      <div>
-        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
-        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The run's latitude as one wave cycle"></svg>
       </div>
     </div>
   </section>
 
   <section class="notes" aria-label="How it works">
-    <p>Every stretch is measured by distance, so standing at a traffic light or a water stop adds nothing. Each road oscillator has 256 frames: frame 1 is the stretch at the start line and frame 256 the one that ends at the finish, so turning Position sweeps through the race. Every frame is brought to full level, so a straight, flat stretch plays as loud as a twisty one.</p>
-    <p>To use your own run, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere.</p>
+    <p>Every section is measured by distance, so standing at a traffic light or a water stop adds nothing. Each section oscillator has 256 frames: frame 1 is the section at the start and frame 256 the one that ends at the finish, so turning Position sweeps through the activity. Every frame is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
+    <p>To use your own activity, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere.</p>
   </section>
 
   <div class="page-foot">
-    <p>These are four of my races, tracked on my watch: the Cherry Blossom 10 Miler and the Eugene, Marine Corps and Philly marathons. Each one becomes a synth, and so can yours.</p>
+    <p>These are ten of my activities, tracked on my watch: four races (the Cherry Blossom 10 Miler and the Eugene, Marine Corps and Philly marathons), two rides (around the border of DC, and across Tuscany from Pisa to Florence) and four hikes (the Nakasendo trail, Lake Serene, Lake Twenty-Two and Mount Hiei). Each one becomes a synth, and so can yours.</p>
     <a class="more-link" href="kitchen.html">Back to Kev&rsquo;s Kitchen &rarr;</a>
   </div>
   <footer id="contact">
@@ -354,6 +170,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 
 <script src="main.js"></script>
 <script src="waverunner-core.js"></script>
+<script src="waverunner-presets.js"></script>
 <script src="waverunner-synth-ui.js"></script>
 <script>
 /* Run picker and explainer. The explainer has no controls of its own: it shows the stretch
@@ -423,7 +240,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     const x1 = el("text", { x: Wd - R, y: H - 5, "text-anchor": "end" }, svg); x1.textContent = Math.round(xmax) + " m along";
   }
 
-  // Bend, Heading and Hills for the current stretch, measured exactly as the synth builds them.
+  // Wander, Heading and Hills for the current stretch, measured exactly as the synth builds them.
   function drawIngredients() {
     const r = run.raw, n = r.n, [s0, s1] = stretch();
     let a = Math.floor(s0 * n), b = Math.min(Math.floor(s1 * n), n);
@@ -447,7 +264,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
   function render() {
     if (!run) return;
     const [s0, s1] = stretch();
-    status.textContent = `${run.day}: the synth is on the stretch from ${(s0 * run.km).toFixed(2)} to ${(s1 * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (Position ${Math.round(view.pos * 100)}%, Grain ${(view.grain * 100).toFixed(view.grain < 0.1 ? 1 : 0)}%).`;
+    status.textContent = `${run.day}: the synth is on the section from ${(s0 * run.km).toFixed(2)} to ${(s1 * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (Position ${Math.round(view.pos * 100)}%, Grain ${(view.grain * 100).toFixed(view.grain < 0.1 ? 1 : 0)}%).`;
     drawMap();
     drawIngredients();
     drawAxis($("axis-lon"), run.axes.lon, "var(--lon)");
@@ -469,14 +286,32 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     render();
   }
 
+  // Runs are grouped by kind, in this order; a run without one is yours (a GPX you added).
+  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"], ["yours", "Your activities"]];
+  function groupFor(kind) {
+    const k = KINDS.some(([key]) => key === kind) ? kind : "yours";
+    let g = document.querySelector(`#runs .run-group[data-kind="${k}"]`);
+    if (g) return g.querySelector(".seg");
+    g = document.createElement("div"); g.className = "run-group"; g.dataset.kind = k;
+    g.setAttribute("role", "group"); g.setAttribute("aria-labelledby", "runs-" + k);
+    const label = document.createElement("span"); label.className = "label"; label.id = "runs-" + k;
+    label.textContent = KINDS.find(([key]) => key === k)[1];
+    const seg = document.createElement("div"); seg.className = "seg";
+    g.append(label, seg);
+    // Groups keep the order of KINDS, before the Add your own GPX button.
+    const later = [...document.querySelectorAll("#runs .run-group")].find((x) => KINDS.findIndex(([key]) => key === x.dataset.kind) > KINDS.findIndex(([key]) => key === k));
+    $("runs").insertBefore(g, later || $("runs").querySelector(".file-btn"));
+    return seg;
+  }
   function addRunButton(r) {
     const b = document.createElement("button"); b.type = "button"; b.dataset.id = r.id;
     b.textContent = r.day;
     const small = document.createElement("small");
     small.textContent = `${r.where ? r.where + " · " : ""}${r.km.toFixed(1)} km`;
     b.appendChild(small);
+    if (r.fullName) b.title = r.fullName;   // the menu's short name, and the full one on hover
     b.addEventListener("click", () => selectRun(r.id));
-    $("runs").appendChild(b);
+    groupFor(r.kind).appendChild(b);
   }
 
   // Your own GPX: parsed and turned into sound right here, never uploaded.
@@ -498,7 +333,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     const srcStatus = $("src-status");
     const list = [...files].filter((f) => /\.gpx$/i.test(f.name) || f.type.includes("gpx"));
     if (!list.length) { srcStatus.textContent = "That isn't a GPX file. Export one from Strava or Garmin Connect and try again."; return; }
-    srcStatus.textContent = "Reading your run…";
+    srcStatus.textContent = "Reading your activity…";
     await new Promise((ok) => setTimeout(ok, 30));  // let the message paint before the maths
     let last = null;
     const problems = [];
@@ -525,9 +360,9 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     d.runs.forEach((r) => { r.track = W.decodeTrack(r.track); });
     data = d;
     d.runs.forEach(addRunButton);
-    const shared = /[#&]run=([\w-]+)/.exec(location.hash);   // a shared patch link can name the race
+    const shared = /[#&](?:activity|run)=([\w-]+)/.exec(location.hash);   // a shared patch link can name the activity (older links say run=)
     selectRun(shared && d.runs.some((r) => r.id === shared[1]) ? shared[1] : d.runs[0].id);
-  }).catch(() => { $("src-status").textContent = "The run data didn't load. Reload the page to try again."; });
+  }).catch(() => { $("src-status").textContent = "The activity data didn't load. Reload the page to try again."; });
 })();
 </script>
 </body>
