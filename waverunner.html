@@ -270,7 +270,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
           <p id="syn-readout"></p>
           <details class="syn-info">
             <summary>What do these do?</summary>
-            <p><b>Position</b> picks the section of the route the Bend, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
+            <p><b>Position</b> picks the section of the route the Wander, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
             <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
             <p><b>LFO shapes</b> include the activity itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b>, <b>Speed</b>, <b>Power</b> and <b>Grade</b> (how steep) from start to finish as one cycle (lowest in the activity at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the activity felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
             <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current activity. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
@@ -306,10 +306,10 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     </section>
     <section class="panel" aria-labelledby="ing-h">
       <h2 id="ing-h">The section oscillators</h2>
-      <p class="cap osc-about">Bend, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
+      <p class="cap osc-about">Wander, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
       <div class="ing-stack">
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
+          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Wander</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
           <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
         </div>
         <div>
@@ -438,7 +438,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
     const x1 = el("text", { x: Wd - R, y: H - 5, "text-anchor": "end" }, svg); x1.textContent = Math.round(xmax) + " m along";
   }
 
-  // Bend, Heading and Hills for the current stretch, measured exactly as the synth builds them.
+  // Wander, Heading and Hills for the current stretch, measured exactly as the synth builds them.
   function drawIngredients() {
     const r = run.raw, n = r.n, [s0, s1] = stretch();
     let a = Math.floor(s0 * n), b = Math.min(Math.floor(s1 * n), n);
