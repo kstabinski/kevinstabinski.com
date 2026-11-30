@@ -1,7 +1,7 @@
-/* Waverunner core: turns a GPS track into wavetable frames in the browser.
-   A line-for-line port of run_wavetables.py and make_explorer_data.py from the
-   Strava-API repo, so a GPX file dropped on the page gives the same frames as
-   the Python scripts. Nothing here touches the network: files stay on the device. */
+/* Waverunner core: turns a GPS track into wavetable frames, in the browser and in the plugin's
+   window (the plugin's C++ core, src/core/Tables.cpp, builds the same frames). It began as a
+   port of the original Python scripts (archive/run_wavetables.py). Nothing here touches the
+   network: files stay on the device. */
 (function (root) {
   "use strict";
 
