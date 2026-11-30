@@ -1133,6 +1133,7 @@
     for (const n of Object.keys(PRESETS)) { const c = PRESETS[n].category || "Start"; if (!cats.includes(c)) cats.push(c); }
     for (const c of cats) group(c, Object.keys(PRESETS).filter((n) => (PRESETS[n].category || "Start") === c), "b:");
     group("Your presets", Object.keys(userPresets()).sort((a, b) => a.localeCompare(b)), "u:");
+    if (HOST && HOST.presetMenuExtras) HOST.presetMenuExtras(presetSel);   // the plugin's own items (its presets folder)
     presetSel.value = selected;
     $("syn-del").hidden = !selected.startsWith("u:");
   }
