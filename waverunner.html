@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Waverunner &mdash; Kev&rsquo;s Kitchen</title>
-<meta name="description" content="Waverunner: a wavetable synth played by your activities. Six oscillators built from an activity's bends, corners and hills and its latitude, longitude and elevation, with unison, a filter, envelopes and LFOs. Use my races, rides and hikes or your own GPX file, and see how an activity becomes a wavetable.">
+<meta name="description" content="Waverunner: a wavetable synth played by your activities. Six oscillators built from an activity's bends, corners and hills and its latitude, longitude and elevation, with Warp, ten effects and four macros. Play it here with my races, rides and hikes or your own GPX file, or download it as a VST3 or Audio Unit plugin.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -13,7 +13,37 @@
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="icons/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="waverunner.css">
+<style>
+/* The page around the synth: the synth itself is the plugin's own window (waverunner-app/), in a frame. */
+.app{position:relative;z-index:1;max-width:1260px;margin:0 auto;padding:0 var(--pad) clamp(2rem,5vh,3rem);font-size:15px;line-height:1.5;display:flex;flex-direction:column;gap:20px}
+header.top{padding:clamp(3rem,10vh,6rem) 0 clamp(.5rem,2vh,1rem)}
+.brand h1{font-family:var(--display);font-weight:300;font-size:clamp(2.4rem,8vw,4.25rem);letter-spacing:-0.025em;margin:0 0 .85rem;line-height:1.05;text-wrap:balance}
+.brand p{margin:0;color:var(--ink-soft);max-width:60ch;font-size:clamp(1rem,0.97rem + 0.15vw,1.075rem);line-height:1.6}
+.brand a{color:var(--accent)}
+.synth-frame{display:block;width:100%;aspect-ratio:1182/932;border:1px solid var(--line);border-radius:2px;background:#0c0907}
+.frame-note{margin:-8px 0 0;color:var(--ink-faint);font-size:.85rem}
+.small-screen{display:none;margin:0;color:var(--ink-soft);font-size:.92rem}
+@media (max-width:820px){.small-screen{display:block}}
+.download{display:grid;gap:14px;padding:clamp(1.5rem,4vh,2.5rem) 0 0;border-top:1px solid var(--line)}
+.download h2{font-family:var(--display);font-weight:400;font-size:clamp(1.6rem,3.5vw,2.2rem);letter-spacing:-.01em;margin:0}
+.download p{margin:0;color:var(--ink-soft);max-width:66ch}
+.dl-row{display:flex;flex-wrap:wrap;gap:12px}
+.dl-row a{display:inline-block;padding:10px 18px;border:1px solid var(--accent);border-radius:2px;color:var(--accent);text-decoration:none;font-weight:600}
+.dl-row a:hover{background:var(--accent);color:#1a0f07}
+.dl-row a small{display:block;font-weight:400;font-size:.8rem;opacity:.85}
+.install{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.install section{border:1px solid var(--line);border-radius:2px;padding:14px 16px}
+.install h3{margin:0 0 8px;font-size:1rem}
+.install ol{margin:0;padding-left:1.2rem;color:var(--ink-soft);font-size:.92rem;display:grid;gap:6px}
+.install code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.82rem;color:var(--ink)}
+.install pre{margin:4px 0 0;padding:8px 10px;background:#0a0705;border:1px solid var(--line);border-radius:2px;white-space:pre-wrap;word-break:break-all}
+.fine{color:var(--ink-faint)!important;font-size:.85rem}
+.fine a{color:inherit}
+.notes{color:var(--ink-soft);font-size:.92rem;display:grid;gap:8px;max-width:60ch}
+.notes p{margin:0}
+.page-foot{position:relative;z-index:1;border-top:1px solid var(--line);padding:clamp(2rem,5vh,3rem) 0 clamp(3rem,8vh,5rem)}
+.page-foot p{color:var(--ink-faint);font-size:0.85rem;max-width:60ch;margin:0 0 1.5rem}
+</style>
 </head>
 <body>
 <div class="atmosphere" aria-hidden="true"></div>
@@ -33,116 +63,41 @@
   <header class="top">
     <div class="brand">
       <h1>Waverunner</h1>
-      <p>A wavetable synth played by an activity. Pick one of my races, rides or hikes, or load a GPX file of your own: three oscillators are built from the section of the route at the position you choose (its bends, its corners, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it with your computer keyboard, the keys below, or a MIDI controller.</p>
+      <p>A wavetable synth played by an activity. Pick one of my races, rides or hikes, or load a GPX file of your own: three oscillators are built from the section of the route at the position you choose (its bends, its corners, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it here with your computer keyboard, the keys at the bottom, or a MIDI controller, or <a href="#download">download it</a> as a plugin for your music software. It&rsquo;s the same instrument either way.</p>
     </div>
   </header>
 
-  <section class="panel source" aria-label="Choose an activity">
-    <div class="runs" id="runs">
-      <label class="file-btn">Add your own GPX<input id="gpx" type="file" accept=".gpx,application/gpx+xml" multiple></label>
-    </div>
-    <p class="src-status" id="src-status" aria-live="polite"></p>
-  </section>
+  <iframe class="synth-frame" id="synth-frame" src="waverunner-app/" title="Waverunner synth" allow="midi; autoplay" loading="eager"></iframe>
+  <p class="frame-note">Click the synth, then play with your computer keyboard (A to ; play, Z and X change the octave), the keys at the bottom, or a MIDI keyboard (Connect MIDI). Your presets and activities are saved in this browser.</p>
+  <p class="small-screen">Waverunner is made for a computer screen and keyboard. On a phone it&rsquo;s very small, but you can still look around.</p>
 
-  <section class="panel synth" id="synth" aria-labelledby="syn-h">
-    <div class="syn-head">
-      <svg id="syn-map" viewBox="0 0 360 240" role="img" aria-label="Route map with the section at the current position highlighted"></svg>
-      <div class="syn-head-main">
-        <div class="syn-title-row">
-          <h2 id="syn-h">Waverunner</h2>
-          <span class="syn-building" id="syn-building" hidden>Building tables&hellip;</span>
-          <div class="syn-actions">
-            <label class="label" for="syn-preset">Preset</label>
-            <select id="syn-preset"><option value="" disabled>Choose&hellip;</option></select>
-            <button type="button" class="mini" id="syn-del" hidden>Delete</button>
-            <button type="button" id="syn-save">Save</button>
-            <button type="button" id="syn-share">Copy link</button>
-            <button type="button" id="syn-random">Randomize</button>
-          </div>
-          <form class="syn-save-form" id="syn-save-form" hidden>
-            <label class="label" for="syn-save-name">Name</label>
-            <input id="syn-save-name" type="text" maxlength="40" autocomplete="off" placeholder="My patch">
-            <button type="submit">Save preset</button>
-            <button type="button" id="syn-save-cancel">Cancel</button>
-          </form>
-        </div>
-        <div id="syn-global-knobs"></div>
-        <div class="syn-sub-row">
-          <p id="syn-readout"></p>
-          <details class="syn-info">
-            <summary>What do these do?</summary>
-            <p><b>Position</b> picks the section of the route the Wander, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
-            <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
-            <p><b>LFO shapes</b> include the activity itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b>, <b>Speed</b>, <b>Power</b> and <b>Grade</b> (how steep) from start to finish as one cycle (lowest in the activity at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the activity felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
-            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current activity. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
-          </details>
-        </div>
-      </div>
+  <section class="download" id="download" aria-labelledby="download-h">
+    <h2 id="download-h">Download the plugin</h2>
+    <p>The same synth as a plugin for Ableton Live, Logic, FL Studio, Bitwig or any other music software that loads VST3 or Audio Unit instruments. It&rsquo;s free.</p>
+    <div class="dl-row">
+      <a href="https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-mac.zip">Mac<small>VST3 and Audio Unit &middot; macOS 11+</small></a>
+      <a href="https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-windows.zip">Windows<small>VST3 &middot; Windows 10 or 11, 64-bit</small></a>
     </div>
-    <div class="syn-oscs" id="syn-oscs"></div>
-    <div class="syn-mods" id="syn-mods"></div>
-    <div class="syn-fx" id="syn-fx"></div>
-    <div class="syn-play">
-      <div class="row">
-        <button type="button" id="syn-oct-down" aria-label="Octave down">&minus;</button>
-        <span class="num" id="syn-oct" aria-live="polite"></span>
-        <button type="button" id="syn-oct-up" aria-label="Octave up">+</button>
-        <button type="button" id="syn-midi" aria-pressed="false">Connect MIDI</button>
-        <span class="num syn-vel" id="syn-vel" aria-live="off"><span class="vel-bar" aria-hidden="true"><i id="syn-vel-bar"></i></span><span id="syn-vel-num">Vel 100</span></span>
-        <span class="cap">Keys A&ndash;; play, Z/X octave, C/V velocity</span>
-      </div>
-      <div class="keys-wrap"><div class="keys" id="syn-keys" role="group" aria-label="Piano, A0 to C8"></div></div>
-      <p id="syn-status" aria-live="polite"></p>
+    <div class="install">
+      <section aria-labelledby="mac-h">
+        <h3 id="mac-h">Installing on a Mac</h3>
+        <ol>
+          <li>Unzip it, and copy <code>Waverunner.vst3</code> to <code>~/Library/Audio/Plug-Ins/VST3</code> and <code>Waverunner.component</code> to <code>~/Library/Audio/Plug-Ins/Components</code>. In the Finder, choose Go &rsaquo; Go to Folder&hellip; and type <code>~/Library/Audio/Plug-Ins</code>.</li>
+          <li>The plugin isn&rsquo;t signed by Apple yet, so macOS blocks it until you open Terminal and run:
+            <pre><code>xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Waverunner.vst3 ~/Library/Audio/Plug-Ins/Components/Waverunner.component</code></pre></li>
+          <li>Rescan your plugins. In Ableton Live: Settings &rsaquo; Plug-Ins, then Rescan. Waverunner is under Kev&rsquo;s Kitchen.</li>
+        </ol>
+      </section>
+      <section aria-labelledby="win-h">
+        <h3 id="win-h">Installing on Windows</h3>
+        <ol>
+          <li>Unzip it, and copy the <code>Waverunner.vst3</code> folder to <code>C:\Program Files\Common Files\VST3</code>.</li>
+          <li>Rescan your plugins. In Ableton Live: Options &rsaquo; Preferences &rsaquo; Plug-Ins, then Rescan.</li>
+          <li>The window uses Microsoft Edge WebView2, which comes with Windows 11 and an up-to-date Windows 10. If the window stays blank, install the <a href="https://developer.microsoft.com/microsoft-edge/webview2/">WebView2 Runtime</a>.</li>
+        </ol>
+      </section>
     </div>
-  </section>
-
-  <h2 class="explain-h" id="explain">How an activity becomes a wavetable</h2>
-  <p class="explain-intro"><b>Position</b> and <b>Grain</b> determine a section of the route. A straight line connects the start and end of the section. The actual route is compared to the straight line with respect to position, direction, and elevation.</p>
-  <p class="status" id="status" aria-live="polite">Loading activities&hellip;</p>
-
-  <div class="pair">
-    <section class="panel" aria-labelledby="map-h">
-      <h2 id="map-h">Where in the activity</h2>
-      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the section the synth is playing highlighted, and a dashed straight line from its start to its end"></svg>
-    </section>
-    <section class="panel" aria-labelledby="ing-h">
-      <h2 id="ing-h">The section oscillators</h2>
-      <p class="cap osc-about">Wander, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
-      <div class="ing-stack">
-        <div>
-          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Wander</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
-          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
-        </div>
-        <div>
-          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: the direction of travel in degrees, with the section&rsquo;s overall turn taken out (+ left, &minus; right)</p>
-          <svg id="ing-turn" viewBox="0 0 520 120" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
-        </div>
-        <div>
-          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: height in meters; what counts is the shaded gap between the route and a steady slope from start to end</p>
-          <svg id="ing-hill" viewBox="0 0 520 120" role="img" aria-label="Elevation compared with a steady slope"></svg>
-        </div>
-      </div>
-    </section>
-  </div>
-
-  <section class="panel" aria-labelledby="axes-h">
-    <h2 id="axes-h">The activity oscillators</h2>
-    <p class="cap osc-about">Latitude, Longitude, and Elevation are built with respect to the entire activity. Position sets the phase of these oscillators.</p>
-    <div class="trio">
-      <div>
-        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
-        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The activity's latitude as one wave cycle"></svg>
-      </div>
-      <div>
-        <p class="cap"><span class="swatch" style="background:var(--lon)"></span><b>Longitude</b></p>
-        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The activity's longitude as one wave cycle"></svg>
-      </div>
-      <div>
-        <p class="cap"><span class="swatch" style="background:var(--ele)"></span><b>Elevation</b></p>
-        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The activity's elevation as one wave cycle"></svg>
-        <p class="axis-note" id="ele-note" hidden>This file has no elevation, so this wave is flat.</p>
-      </div>
-    </div>
+    <p class="fine">Waverunner is free software under the <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPLv3</a>. The source code is on <a href="https://github.com/kstabinski/kevs-kitchen">GitHub</a>, along with <a href="https://github.com/kstabinski/kevs-kitchen/releases">every release</a>.</p>
   </section>
 
   <section class="notes" aria-label="How it works">
@@ -169,200 +124,15 @@
 </main>
 
 <script src="main.js"></script>
-<script src="waverunner-core.js"></script>
-<script src="waverunner-presets.js"></script>
-<script src="waverunner-synth-ui.js"></script>
 <script>
-/* Run picker and explainer. The explainer has no controls of its own: it shows the stretch
-   of road the synth is playing, from the synth's Position and Grain (live while a note moves
-   Position), using the same maths as the synth's wavetable builder. */
+/* The synth tells the page how tall it is at the frame's width (waverunner-app/host.js). */
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const W = window.WaverunnerCore, NS = "http://www.w3.org/2000/svg", status = $("status");
-  const POINTS = 90;
-  let data = null, run = null, uploads = 0;
-  let view = window.waverunnerSynthView || { pos: 0.35, grain: 0.05 };
-
-  const el = (tag, attrs, parent) => {
-    const n = document.createElementNS(NS, tag);
-    for (const k in attrs) n.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(n);
-    return n;
-  };
-  const clear = (svg) => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
-  const pathOf = (pts) => { let d = "", pen = false; for (const p of pts) { if (!p) { pen = false; continue; } d += (pen ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = true; } return d; };
-
-  // The stretch the synth's road oscillators read: it starts pos * (1 - grain) along the run.
-  const stretch = () => { const w = Math.min(1, Math.max(0.001, view.grain)); const s = Math.min(1, Math.max(0, view.pos)) * (1 - w); return [s, s + w]; };
-
-  function drawMap() {
-    const svg = $("map"); clear(svg);
-    const Wd = 420, H = 320, pad = 18, route = run.route;
-    const shown = route.filter(Boolean), xs = shown.map((p) => p[0]), ys = shown.map((p) => p[1]);
-    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-    const sc = Math.min((Wd - 2 * pad) / (maxX - minX || 1), (H - 2 * pad) / (maxY - minY || 1));
-    const ox = (Wd - (maxX - minX) * sc) / 2, oy = (H - (maxY - minY) * sc) / 2;
-    const P = (p) => (p ? [ox + (p[0] - minX) * sc, H - oy - (p[1] - minY) * sc] : null);
-    el("path", { d: pathOf(route.map(P)), fill: "none", stroke: "var(--route)", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
-    const N = route.length - 1, [s0, s1] = stretch(), a = Math.round(s0 * N), b = Math.max(a + 1, Math.round(s1 * N));
-    el("path", { d: pathOf(route.slice(a, b + 1).map(P)), fill: "none", stroke: "var(--accent)", "stroke-width": 5, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
-    const c0 = P(route[a]), c1 = P(route[b]);
-    if (c0 && c1) {
-      el("line", { x1: c0[0], y1: c0[1], x2: c1[0], y2: c1[1], stroke: "var(--muted)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }, svg);
-      el("circle", { cx: c0[0], cy: c0[1], r: 3.5, fill: "var(--fg)" }, svg);
-    }
-    const st = P(route[0]);
-    if (!st) return;
-    el("circle", { cx: st[0], cy: st[1], r: 6, fill: "var(--panel)", stroke: "var(--fg)", "stroke-width": 2 }, svg);
-    const right = st[0] > Wd - 60;
-    const lab = el("text", { x: st[0] + (right ? -10 : 10), y: st[1] + 4, "text-anchor": right ? "end" : "start" }, svg); lab.textContent = "start";
-  }
-
-  function lineChart(svg, xs, ys, color, opts = {}) {
-    clear(svg);
-    const Wd = 520, H = 120, L = 40, R = 8, T = 8, B = 22;
-    const lo = Math.min(...ys, opts.zero ? 0 : Infinity), hi = Math.max(...ys, opts.zero ? 0 : -Infinity);
-    const span = hi - lo || 1, xmax = xs[xs.length - 1] || 1;
-    const X = (x) => L + (x / xmax) * (Wd - L - R), Y = (y) => T + (1 - (y - lo) / span) * (H - T - B);
-    [lo, hi].forEach((v) => {
-      el("line", { x1: L, y1: Y(v), x2: Wd - R, y2: Y(v), stroke: "var(--grid)" }, svg);
-      const tx = el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, svg); tx.textContent = Math.round(v);
-    });
-    if (opts.zero) el("line", { x1: L, y1: Y(0), x2: Wd - R, y2: Y(0), stroke: "var(--muted)", "stroke-dasharray": "4 3" }, svg);
-    if (opts.slope) {
-      const a = ys[0], b = ys[ys.length - 1], line = xs.map((x) => a + (b - a) * (x / xmax));
-      const area = xs.map((x, k) => [X(x), Y(ys[k])]).concat(xs.slice().reverse().map((x, k) => [X(x), Y(line[xs.length - 1 - k])]));
-      el("path", { d: pathOf(area) + "Z", fill: "var(--hill-fill)", stroke: "none" }, svg);
-      el("line", { x1: X(0), y1: Y(a), x2: X(xmax), y2: Y(b), stroke: "var(--muted)", "stroke-dasharray": "4 3" }, svg);
-    }
-    el("path", { d: pathOf(xs.map((x, k) => [X(x), Y(ys[k])])), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
-    const x0 = el("text", { x: L, y: H - 5 }, svg); x0.textContent = "0 m";
-    const x1 = el("text", { x: Wd - R, y: H - 5, "text-anchor": "end" }, svg); x1.textContent = Math.round(xmax) + " m along";
-  }
-
-  // Wander, Heading and Hills for the current stretch, measured exactly as the synth builds them.
-  function drawIngredients() {
-    const r = run.raw, n = r.n, [s0, s1] = stretch();
-    let a = Math.floor(s0 * n), b = Math.min(Math.floor(s1 * n), n);
-    if (b - a < 4) { b = Math.min(n, a + 4); a = b - 4; }
-    const side = W.sideOf(r.X, r.Y, a, b), turn = W.detrend(r.heading.subarray(a, b));
-    const k = Array.from({ length: POINTS }, (_, i) => Math.floor(i * (b - a - 1) / (POINTS - 1)));
-    const along = k.map((i) => r.u[a + i] - r.u[a]);
-    lineChart($("ing-bend"), along, k.map((i) => side[i]), "var(--bend)", { zero: true });
-    lineChart($("ing-turn"), along, k.map((i) => turn[i] * 180 / Math.PI), "var(--turn)", { zero: true });
-    lineChart($("ing-hill"), along, k.map((i) => r.A[a + i]), "var(--hill)", { slope: true });
-  }
-
-  function drawAxis(svg, f, color) {
-    clear(svg);
-    const Wd = 320, H = 150, mid = H / 2, amp = H / 2 - 10, x = view.pos * Wd;
-    el("line", { x1: 0, y1: mid, x2: Wd, y2: mid, stroke: "var(--grid)", "stroke-width": 1 }, svg);
-    el("path", { d: pathOf(f.map((v, j) => [(j / (f.length - 1)) * Wd, mid - v * amp])), fill: "none", stroke: color, "stroke-width": 1.8, "stroke-linejoin": "round" }, svg);
-    el("line", { x1: x, y1: 4, x2: x, y2: H - 4, stroke: "var(--ink-soft)", "stroke-width": 1.2, "stroke-dasharray": "3 3" }, svg);
-  }
-
-  function render() {
-    if (!run) return;
-    const [s0, s1] = stretch();
-    status.textContent = `${run.day}: the synth is on the section from ${(s0 * run.km).toFixed(2)} to ${(s1 * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (Position ${Math.round(view.pos * 100)}%, Grain ${(view.grain * 100).toFixed(view.grain < 0.1 ? 1 : 0)}%).`;
-    drawMap();
-    drawIngredients();
-    drawAxis($("axis-lon"), run.axes.lon, "var(--lon)");
-    drawAxis($("axis-ele"), run.axes.ele, "var(--ele)");
-    drawAxis($("axis-lat"), run.axes.lat, "var(--lat)");
-    $("ele-note").hidden = run.hasEle !== false;
-  }
-  let queued = false;
-  const schedule = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } };
-  window.addEventListener("waverunner:synth", (e) => { view = e.detail; schedule(); });
-
-  function selectRun(id) {
-    run = data.runs.find((r) => r.id === id) || data.runs[0];
-    if (!run.route) Object.assign(run, W.buildRun(run.track, run.id, run.day, run.where));
-    if (!run.raw) run.raw = W.resample(run.track.lat, run.track.lng, run.track.alt);
-    document.querySelectorAll("#runs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === run.id)));
-    window.waverunnerRun = run;
-    window.dispatchEvent(new CustomEvent("waverunner:run", { detail: run }));
-    render();
-  }
-
-  // Runs are grouped by kind, in this order; a run without one is yours (a GPX you added).
-  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"], ["yours", "Your activities"]];
-  function groupFor(kind) {
-    const k = KINDS.some(([key]) => key === kind) ? kind : "yours";
-    let g = document.querySelector(`#runs .run-group[data-kind="${k}"]`);
-    if (g) return g.querySelector(".seg");
-    g = document.createElement("div"); g.className = "run-group"; g.dataset.kind = k;
-    g.setAttribute("role", "group"); g.setAttribute("aria-labelledby", "runs-" + k);
-    const label = document.createElement("span"); label.className = "label"; label.id = "runs-" + k;
-    label.textContent = KINDS.find(([key]) => key === k)[1];
-    const seg = document.createElement("div"); seg.className = "seg";
-    g.append(label, seg);
-    // Groups keep the order of KINDS, before the Add your own GPX button.
-    const later = [...document.querySelectorAll("#runs .run-group")].find((x) => KINDS.findIndex(([key]) => key === x.dataset.kind) > KINDS.findIndex(([key]) => key === k));
-    $("runs").insertBefore(g, later || $("runs").querySelector(".file-btn"));
-    return seg;
-  }
-  function addRunButton(r) {
-    const b = document.createElement("button"); b.type = "button"; b.dataset.id = r.id;
-    b.textContent = r.day;
-    const small = document.createElement("small");
-    small.textContent = `${r.where ? r.where + " · " : ""}${r.km.toFixed(1)} km`;
-    b.appendChild(small);
-    if (r.fullName) b.title = r.fullName;   // the menu's short name, and the full one on hover
-    b.addEventListener("click", () => selectRun(r.id));
-    groupFor(r.kind).appendChild(b);
-  }
-
-  // Your own GPX: parsed and turned into sound right here, never uploaded.
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  async function addGPX(file) {
-    const track = W.parseGPX(await file.text());
-    const when = track.time ? new Date(track.time) : null;
-    const month = when && !isNaN(when) ? `${MONTHS[when.getMonth()]} ${when.getFullYear()}` : "";
-    const name = (track.name || file.name.replace(/\.gpx$/i, "")).slice(0, 40);
-    const r = W.buildRun(track, "gpx-" + (++uploads), name, (month ? month + " · " : "") + "your file");
-    r.track = track;
-    data.runs.push(r);
-    addRunButton(r);
-    return r;
-  }
-
-  async function addFiles(files) {
-    if (!data) return;
-    const srcStatus = $("src-status");
-    const list = [...files].filter((f) => /\.gpx$/i.test(f.name) || f.type.includes("gpx"));
-    if (!list.length) { srcStatus.textContent = "That isn't a GPX file. Export one from Strava or Garmin Connect and try again."; return; }
-    srcStatus.textContent = "Reading your activity…";
-    await new Promise((ok) => setTimeout(ok, 30));  // let the message paint before the maths
-    let last = null;
-    const problems = [];
-    for (const f of list) {
-      try { last = await addGPX(f); } catch (err) { problems.push(`${f.name}: ${err.message}`); }
-    }
-    if (last) selectRun(last.id);
-    srcStatus.textContent = problems.length ? (last ? "Some files were skipped. " : "") + problems.join(" ") : "";
-  }
-
-  $("gpx").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
-  let dragDepth = 0;
-  window.addEventListener("dragenter", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { dragDepth++; document.body.classList.add("dragging"); } });
-  window.addEventListener("dragleave", () => { if (dragDepth && --dragDepth === 0) document.body.classList.remove("dragging"); });
-  window.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
-  window.addEventListener("drop", (e) => {
-    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
-    e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
-    addFiles(e.dataTransfer.files);
+  const frame = document.getElementById("synth-frame");
+  window.addEventListener("message", (e) => {
+    if (e.source !== frame.contentWindow || !e.data || e.data.type !== "waverunner-height") return;
+    frame.style.aspectRatio = "auto";
+    frame.style.height = Math.round(e.data.height) + "px";
   });
-
-  fetch("waverunner.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
-    // Each race ships as its GPS track; everything else is worked out here, the same way as a GPX file.
-    d.runs.forEach((r) => { r.track = W.decodeTrack(r.track); });
-    data = d;
-    d.runs.forEach(addRunButton);
-    const shared = /[#&](?:activity|run)=([\w-]+)/.exec(location.hash);   // a shared patch link can name the activity (older links say run=)
-    selectRun(shared && d.runs.some((r) => r.id === shared[1]) ? shared[1] : d.runs[0].id);
-  }).catch(() => { $("src-status").textContent = "The activity data didn't load. Reload the page to try again."; });
 })();
 </script>
 </body>
