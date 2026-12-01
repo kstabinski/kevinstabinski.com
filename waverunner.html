@@ -4,7 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Waverunner &mdash; Kev&rsquo;s Kitchen</title>
-<meta name="description" content="Waverunner: a wavetable synth played by your activities. Six oscillators built from an activity's bends, corners and hills and its latitude, longitude and elevation, with Warp, ten effects and four macros. Play it here with my races, rides and hikes or your own GPX file, or download it as a VST3 or Audio Unit plugin.">
+<meta name="description" content="Waverunner: a free wavetable synth built on movement data. The route of a run, ride or hike shapes the waves; heart rate, cadence and speed move them. Play it in your browser, or download the VST3 and Audio Unit plugin for Mac and Windows.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kevinstabinski.com/waverunner.html">
+<meta property="og:title" content="Waverunner: a wavetable synth built on movement data">
+<meta property="og:description" content="Your route shapes the waves; your heart rate, cadence and speed move them. Play it in your browser, or download the free plugin for Mac and Windows.">
+<meta property="og:image" content="https://kevinstabinski.com/covers/waverunner.jpg">
+<meta property="og:image:width" content="1884">
+<meta property="og:image:height" content="1061">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -63,7 +71,7 @@ header.top{padding:clamp(3rem,10vh,6rem) 0 clamp(.5rem,2vh,1rem)}
   <header class="top">
     <div class="brand">
       <h1>Waverunner</h1>
-      <p>A wavetable synth played by an activity. Pick one of my races, rides or hikes, or load a GPX file of your own: three oscillators are built from the section of the route at the position you choose (its bends, its corners, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it here with your computer keyboard, the keys at the bottom, or a MIDI controller, or <a href="#download">download it</a> as a plugin for your music software. It&rsquo;s the same instrument either way.</p>
+      <p>A wavetable synth built on movement data. The route of a run, ride or hike shapes the waves, and its heart rate, cadence and speed move them: a synth with human imperfections built in. Pick one of my races, rides or hikes, or load a GPX file of your own. Three oscillators come from the section of the route at the position you choose (its bends, its turns, its hills), and three from the whole activity&rsquo;s latitude, longitude and elevation. Play it here with your computer keyboard, the keys at the bottom, or a MIDI controller, or <a href="#download">download it free</a> as a plugin for your music software. It&rsquo;s the same instrument either way.</p>
     </div>
   </header>
 
@@ -73,7 +81,7 @@ header.top{padding:clamp(3rem,10vh,6rem) 0 clamp(.5rem,2vh,1rem)}
 
   <section class="download" id="download" aria-labelledby="download-h">
     <h2 id="download-h">Download the plugin</h2>
-    <p>The same synth as a plugin for Ableton Live, Logic, FL Studio, Bitwig or any other music software that loads VST3 or Audio Unit instruments. It&rsquo;s free.</p>
+    <p>The same synth as a plugin, free. It&rsquo;s made and tested in Ableton Live, and should work in Logic, FL Studio, Bitwig or any other music software that loads VST3 or Audio Unit instruments.</p>
     <div class="dl-row">
       <a href="https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-mac.zip">Mac<small>VST3 and Audio Unit &middot; macOS 11+</small></a>
       <a href="https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-windows.zip">Windows<small>VST3 &middot; Windows 10 or 11, 64-bit</small></a>
@@ -101,7 +109,7 @@ header.top{padding:clamp(3rem,10vh,6rem) 0 clamp(.5rem,2vh,1rem)}
   </section>
 
   <section class="notes" aria-label="How it works">
-    <p>Every section is measured by distance, so standing at a traffic light or a water stop adds nothing. Each section oscillator has 256 frames: frame 1 is the section at the start and frame 256 the one that ends at the finish, so turning Position sweeps through the activity. Every frame is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
+    <p>Every section is measured by distance, so standing at a traffic light or a water stop adds nothing. Each section oscillator has 256 frames: frame 1 is the section at the start and frame 256 the one that ends at the finish, so turning Position sweeps through the activity. Every frame is brought to full level, so a straight, flat section plays about as loud as a twisty one.</p>
     <p>To use your own activity, export a GPX file: on Strava, open the activity on the website, click the &hellip; menu and choose Export GPX; on Garmin Connect, use the gear menu on the activity. Your file never leaves your browser: the page does all the maths on your device, and the map of your route isn&rsquo;t sent anywhere.</p>
   </section>
 
