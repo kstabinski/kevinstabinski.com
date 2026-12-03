@@ -279,6 +279,7 @@
   .featured{ position:relative; z-index:1; display:grid; grid-template-columns:1.05fr 1fr; gap:clamp(1.5rem,4vw,3rem); align-items:center; padding-bottom:clamp(2.5rem,6vh,4rem); margin-bottom:clamp(2.5rem,6vh,4rem); border-bottom:1px solid var(--line); }
   .featured-media{ aspect-ratio:16/9; border:1px solid var(--line); border-radius:3px; overflow:hidden; background:#0a0705; }
   .featured-media img{ width:100%; height:100%; object-fit:cover; display:block; }
+  .featured-media.window{ aspect-ratio:1402/932; }   /* Waverunner: the whole plugin window, its own shape */
   .featured-title{ font-family:"DM Serif Display",Georgia,serif; font-weight:400; font-size:clamp(1.9rem,4.5vw,2.7rem); letter-spacing:-0.02em; margin:0; }
   .featured-sub{ color:var(--ink-soft); font-size:1rem; margin:.4rem 0 1.25rem; }
   .featured-desc{ color:var(--ink-soft); line-height:1.6; margin:0 0 1.4rem; }
